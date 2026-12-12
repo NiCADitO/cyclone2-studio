@@ -207,8 +207,9 @@ function profileName(slot) {
 
 function renderTabs() {
   clear(el.tabs);
-  if (!app.status.connected || !app.loaded) { el.tools.classList.add("hidden"); return; }
+  if (!app.status.connected || !app.loaded) { el.tools.classList.add("hidden"); el.tabsLabel.classList.add("hidden"); return; }
   el.tools.classList.remove("hidden");
+  el.tabsLabel.classList.remove("hidden");
   for (const slot of [1, 2, 3, 4]) {
     el.tabs.append(h("button", {
       type: "button", class: `tab${slot === app.slot ? " on" : ""}`, role: "tab", "aria-selected": String(slot === app.slot),
@@ -257,7 +258,9 @@ async function resetProfile() {
 function buildShell() {
   el.nav = h("nav", { class: "nav", "aria-label": "Pages" });
   el.device = h("div", { class: "device" });
-  el.tabs = h("div", { class: "tabs", role: "tablist", "aria-label": "Profiles" });
+  // Choosing a tab switches the controller itself to that profile; the label says so.
+  el.tabsLabel = h("span", { class: "tabs-label hidden", title: "The profile the controller is using now. Choosing another one switches the controller to it." }, "Active profile");
+  el.tabs = h("div", { class: "tabs", role: "tablist", "aria-label": "Active profile on the controller" });
   el.save = h("div", { class: "save-state", "aria-live": "polite" });
   el.tools = h("div", { class: "row hidden" }, button("Rename", renameProfile, "ghost sm"), button("Reset profile", resetProfile, "ghost sm"));
   el.notice = h("div", { class: "notice hidden", role: "status" });
@@ -266,7 +269,7 @@ function buildShell() {
     h("aside", { class: "sidebar" },
       h("div", { class: "brand" }, h("img", { src: "/ui/icon.svg", alt: "" }), h("div", null, h("b", null, "Cyclone 2 Studio"), h("span", null, "Unofficial settings tool"))),
       el.nav, el.device),
-    h("div", { class: "main" }, h("div", { class: "topbar" }, el.tabs, h("div", { class: "spacer" }), el.save, el.tools), el.notice, el.content));
+    h("div", { class: "main" }, h("div", { class: "topbar" }, el.tabsLabel, el.tabs, h("div", { class: "spacer" }), el.save, el.tools), el.notice, el.content));
   renderNav();
   renderDevice();
   remount();
