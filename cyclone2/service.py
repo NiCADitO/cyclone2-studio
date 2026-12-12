@@ -108,7 +108,6 @@ class Service:
         self._last_live: dict | None = None
         self._rumble_until: float | None = None
         self._backed_up_this_connection = False
-        self._failures = 0
 
     # ---- lifecycle ----------------------------------------------------------
 
@@ -197,13 +196,10 @@ class Service:
                     continue
             try:
                 self._tick()
-                self._failures = 0
             except OSError as error:
+                # Includes NoReply (a kind of OSError): a command went unanswered after every retry.
+                # Dropping the link makes the next loop reconnect and read everything again.
                 self._disconnect(f"Lost contact with the controller ({error.strerror or error}).")
-            except NoReply:
-                self._failures += 1
-                if self._failures >= 3:
-                    self._disconnect("The controller stopped answering.")
         if self._pad is not None:
             try:
                 self._pad.vibrate(0, 0)
@@ -290,7 +286,7 @@ class Service:
             self._set_status(
                 connected=False,
                 problem="no_access",
-                detail="The controller is plugged in but this account may not open it. Install the udev rule (see README), then replug.",
+                detail="The controller is plugged in but this account may not open it. Run the installer again to add the access rule, then unplug and replug the controller.",
             )
             return
         try:
@@ -316,7 +312,6 @@ class Service:
             return
         self._backed_up_this_connection = False
         self._last_live = None
-        self._failures = 0
         info = pad.info
         if not backup.list_all(self.backup_root, info.serial or "unknown"):
             self._save_backup("Automatic: first time this controller was seen")

@@ -116,8 +116,8 @@ class Channel:
             self._fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
         except PermissionError as error:
             raise NoAccess(
-                f"cannot open {path}: permission denied. Install the udev rule in "
-                "udev/70-gamesir-cyclone2.rules (see README) and replug the controller."
+                f"cannot open {path}: permission denied. The access rule is missing: run the "
+                "installer (install.sh) again, then unplug and replug the controller."
             ) from error
         try:
             # Two programs reading the same channel steal each other's replies,

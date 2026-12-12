@@ -8,6 +8,7 @@ by name, so other programs and web pages cannot drive the controller.
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import mimetypes
 import os
@@ -103,7 +104,10 @@ class _Handler(BaseHTTPRequestHandler):
         return secrets.compare_digest(offered, self.token)
 
     def _body(self) -> dict:
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            raise Rejected("Request has no valid length.") from None
         if length > MAX_BODY:
             raise Rejected("Request too large.")
         raw = self.rfile.read(length) if length else b"{}"
@@ -114,6 +118,14 @@ class _Handler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise Rejected("Request must be a JSON object.")
         return data
+
+    @staticmethod
+    def _whole(body: dict, key: str, default: int) -> int:
+        """A whole number from a request body; anything else is refused as a bad request."""
+        value = body.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value):
+            raise Rejected(f"'{key}' must be a whole number.")
+        return int(value)
 
     def _dispatch(self, method: str) -> None:
         parts = urlsplit(self.path)
@@ -140,7 +152,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._fail(400, str(error))
         except WriteNotStored as error:
             self._fail(502, f"The controller did not keep the change. Nothing else was altered. ({error})")
-        except (NoReply, TimeoutError) as error:
+        except (NoReply, TimeoutError, concurrent.futures.TimeoutError) as error:  # the last differs before Python 3.11
             self._fail(504, f"The controller did not answer in time. ({error})")
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -167,8 +179,9 @@ class _Handler(BaseHTTPRequestHandler):
         if not path.startswith("/ui/"):
             self._fail(404, "Not found.")
             return
-        target = os.path.realpath(os.path.join(UI_ROOT, path[len("/ui/") :]))
-        if not target.startswith(UI_ROOT + os.sep) or not os.path.isfile(target):
+        root = os.path.realpath(UI_ROOT)  # resolved like the target, or a symlinked install would match nothing
+        target = os.path.realpath(os.path.join(root, path[len("/ui/") :]))
+        if not target.startswith(root + os.sep) or not os.path.isfile(target):
             self._fail(404, "Not found.")
             return
         content_type = mimetypes.guess_type(target)[0] or "application/octet-stream"
@@ -205,14 +218,14 @@ class _Handler(BaseHTTPRequestHandler):
         elif head == "block" and len(route) == 3 and route[2] == "reset" and method == "POST":
             self._json(service.reset_block(self._block(route[1])))
         elif method == "POST" and route == ["active"]:
-            self._json({"active_profile": service.set_active(int(self._body().get("slot", 0)))})
+            self._json({"active_profile": service.set_active(self._whole(self._body(), "slot", 0))})
         elif method == "POST" and route == ["vibrate"]:
             body = self._body()
-            service.vibrate(int(body.get("left", 0)), int(body.get("right", 0)), int(body.get("ms", 500)))
+            service.vibrate(self._whole(body, "left", 0), self._whole(body, "right", 0), self._whole(body, "ms", 500))
             self._json({"ok": True})
         elif method == "POST" and route == ["light-preview"]:
             body = self._body()
-            service.light_preview(bool(body.get("playing", True)), int(body.get("frame", 0)))
+            service.light_preview(bool(body.get("playing", True)), self._whole(body, "frame", 0))
             self._json({"ok": True})
         elif method == "POST" and route == ["macro-record"]:
             body = self._body()
