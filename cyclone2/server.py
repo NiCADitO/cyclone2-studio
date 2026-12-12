@@ -176,7 +176,8 @@ class _Handler(BaseHTTPRequestHandler):
         if path in ("", "/"):
             with open(os.path.join(UI_ROOT, "index.html"), encoding="utf-8") as handle:
                 page = handle.read().replace("{{TOKEN}}", self.token)
-            page = page.replace("{{SIDEBAR}}", prefs.load()["sidebar"])  # drawn right from the first frame
+            stored = prefs.load()  # put in the page itself, so it is drawn right from the first frame
+            page = page.replace("{{SIDEBAR}}", stored["sidebar"]).replace("{{THEME}}", stored["theme"])
             self._send(200, page.encode(), "text/html; charset=utf-8")
             return
         if not path.startswith("/ui/"):

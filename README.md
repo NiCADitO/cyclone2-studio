@@ -25,6 +25,8 @@ firmware 1.1.8).
 - **Motion** - use the tilt and turn sensors as a stick, keys or mouse
 - **Backups** - everything on the controller is saved before the first
   change of each session and can be restored with one click
+- **Themes** - six looks for the app itself, including a light one and a
+  high-contrast one (under Backups & settings)
 
 Four profiles are stored on the controller itself, so settings keep working
 in games and on other computers with the app closed.
@@ -132,6 +134,8 @@ correctly, but nobody has yet watched the controller do them:
 - `cyclone2/compat.py` - which firmware versions the app has been tried on
 - `cyclone2/device.py` - one-call-per-task access (read, verified write, ...)
 - `cyclone2/backup.py` - backup folders
+- `cyclone2/prefs.py` - the app's own choices (menu, theme), kept in a small
+  file in your config folder and never on the controller
 - `cyclone2/service.py` - background thread that owns the controller
 - `cyclone2/server.py` - local web API and interface files (127.0.0.1 only)
 - `cyclone2/app.py`, `cyclone2/window.py` - start-up and the desktop window
