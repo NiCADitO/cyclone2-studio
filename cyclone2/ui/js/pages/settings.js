@@ -87,7 +87,7 @@ export function mount(root, ctx) {
     h("div", { class: "grid", style: "grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr);align-items:start" },
       h("div", { class: "grid" },
         h("section", { class: "card" },
-          h("header", null, h("div", null, h("h2", null, "Backups"), h("p", null, "A backup holds everything stored on the controller. One is taken automatically the first time a controller is seen, and before the first change of each session.")),
+          h("header", null, h("div", null, h("h2", null, "Backups"), h("p", null, "A backup holds everything stored on the controller. One is taken automatically the first time a controller is seen, and before the first change of each session. The newest 20 automatic backups are kept, plus the very first one; backups you make yourself are never removed.")),
             button("Back up now", backupNow, "primary")),
           list,
           h("div", { class: "field" }, h("div", { class: "label" }, h("span", null, "Backups are kept in")), where)),
