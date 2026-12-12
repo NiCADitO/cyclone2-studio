@@ -50,6 +50,27 @@ def default_profile_bytes() -> bytes:
     return codec.encode_profile(default_profile())
 
 
+BUTTON_FIELDS = ("turbo_on", "turbo_speed", "map_on", "targets", "toggle")
+
+
+def reset_buttons(raw: bytes) -> bytes:
+    """The profile or Shift block `raw` with every button assignment back to factory.
+
+    Only what the Buttons page edits is replaced: remaps, turbo, toggle and the
+    paddles' macros. Everything else in the block, the triggers' tuning included,
+    is kept exactly as it is.
+    """
+    settings = codec.decode_profile(raw)
+    fresh = default_profile()
+    for group in ("buttons", "paddles", "triggers"):
+        for name, item in settings[group].items():
+            for field in BUTTON_FIELDS:
+                item[field] = fresh[group][name][field]
+            if "macro" in item:
+                item["macro"] = fresh[group][name]["macro"]
+    return codec.encode_profile(settings)
+
+
 _FACTORY_LIGHT = (
     "AAIFE2T/AAD/AAAAAAD/////////KgD/KgAAAAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFBQNkAP8A//8AAAD//wAA/wAAAAD/AP+A"

@@ -5,7 +5,7 @@ const GAMEPAD = {
   LB: "LB", RB: "RB", LT: "LT", RT: "RT",
   LS: "Left stick click", RS: "Right stick click",
   A: "A", B: "B", X: "X", Y: "Y",
-  HOME: "Home", VIEW: "View", MENU: "Menu", CAPTURE: "Capture",
+  HOME: "Home", VIEW: "View", MENU: "Menu", CAPTURE: "Share",
   L4: "L4 (back left)", R4: "R4 (back right)",
   LS_UP: "Left stick up", LS_DOWN: "Left stick down", LS_LEFT: "Left stick left", LS_RIGHT: "Left stick right",
   RS_UP: "Right stick up", RS_DOWN: "Right stick down", RS_LEFT: "Right stick left", RS_RIGHT: "Right stick right",

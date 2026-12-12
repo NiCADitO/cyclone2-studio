@@ -65,7 +65,7 @@ export function slider({ label, hint, min = 0, max = 100, step = 1, value, unit 
   const show = (v) => (format ? format(v) : `${v}${unit}`);
   const val = h("span", { class: "val" }, show(value));
   const input = h("input", {
-    type: "range", min, max, step, value,
+    type: "range", min, max, step, value, "aria-label": label,
     oninput: () => { paintRange(input); val.textContent = show(Number(input.value)); onInput(Number(input.value)); },
   });
   paintRange(input);
