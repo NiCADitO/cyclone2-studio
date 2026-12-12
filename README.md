@@ -118,8 +118,9 @@ correctly, but nobody has yet watched the controller do them:
   editing
 - motion controls
 - that settings survive unplugging
-- over the dongle: what the app shows when the controller goes to sleep,
-  and whether Xbox mode is remembered the next time it is switched on
+- over the dongle: whether Xbox mode is remembered after the controller has
+  been switched off completely (it is after the controller only went to
+  sleep)
 
 ## Layout
 

@@ -140,6 +140,7 @@ function offlinePanel() {
     return h("div", { class: "offline" }, art, h("h1", null, "Looking for the controller…"));
   }
   const titles = {
+    asleep: "The controller is off or asleep",
     wrong_mode: "The controller is in the wrong mode",
     no_access: "Permission needed",
     in_use: "The controller is busy",
