@@ -134,7 +134,7 @@ export function mount(root, ctx) {
 
   root.append(
     pageHead("Lighting", "The lights are shared by all four profiles. Changes are saved to the controller as you make them.", reset),
-    h("div", { class: "grid", style: "grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);align-items:start" },
+    h("div", { class: "grid lighting-cols" },
       h("section", { class: "card" },
         h("header", null, h("div", null, h("h2", null, "Animation"), h("p", null, "The controller keeps four. On the controller: hold M and push the left stick left or right to switch.")), slots),
         slotBox),
