@@ -32,8 +32,11 @@ any other.
 - Writes are acknowledged and read back correctly: a 1-byte write took
   about 65 ms, a 652-byte write (12 packets) about 590 ms. Profile switch
   works. The live-state report arrives after a heartbeat.
-- Not looked at: behaviour when the controller sleeps or goes out of
-  range, and whether the mode is remembered after a power cycle.
+- When the controller goes to sleep the dongle drops off the bus and comes back as `3537:0575`, a device without the
+  config channel. When the controller wakes, the dongle comes back as
+  `3537:100b`, still in Xbox mode. Seen twice in each direction.
+- Not looked at: behaviour when the controller goes out of range, and
+  whether the mode is remembered after a full power cycle.
 
 Confirmed on that unit so far:
 

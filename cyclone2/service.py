@@ -86,6 +86,18 @@ def other_mode_hint() -> str:
     return ""
 
 
+def dongle_without_controller() -> bool:
+    """True when the wireless dongle is plugged in but its controller is off or asleep.
+
+    The dongle then shows up as USB device 3537:0575, which has no settings
+    channel, and comes back as 3537:100b when the controller is switched on.
+    """
+    for device in glob.glob("/sys/bus/usb/devices/*"):
+        if (_usb_text(device, "idVendor"), _usb_text(device, "idProduct")) == ("3537", "0575"):
+            return True
+    return False
+
+
 class Service:
     def __init__(self, backup_root: str | None = None):
         self.backup_root = backup_root or backup.default_root()
@@ -277,6 +289,12 @@ class Service:
                     connected=False,
                     problem="wrong_mode",
                     detail=f"The controller is in {mode} mode. Hold View + Menu for 2 seconds until the Home light turns green.",
+                )
+            elif dongle_without_controller():
+                self._set_status(
+                    connected=False,
+                    problem="asleep",
+                    detail="The dongle is plugged in, but the controller is off or asleep. Switch the controller on; this page carries on by itself.",
                 )
             else:
                 self._set_status(
