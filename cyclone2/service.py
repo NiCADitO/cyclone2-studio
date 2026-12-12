@@ -37,6 +37,10 @@ class Rejected(ValueError):
     """A request was refused because its contents are not valid."""
 
 
+# The app takes a backup by itself before changes. Only the newest ones are kept (see backup.prune).
+AUTOMATIC_BACKUPS_KEPT = 20
+
+
 class BackupFailed(RuntimeError):
     """A backup could not be saved, so the change that needed it was not made."""
 
@@ -333,7 +337,7 @@ class Service:
         info = pad.info
         try:
             if not backup.list_all(self.backup_root, info.serial or "unknown"):
-                self._save_backup("Automatic: first time this controller was seen")
+                self._save_backup("Automatic: first time this controller was seen", automatic=True)
         except (BackupFailed, OSError):
             pad.close()
             self._pad = None
@@ -539,7 +543,7 @@ class Service:
         ids = [key for key, number in BLOCK_IDS.items() if number in blocks]
         self._publish("changed", {"blocks": ids, "by": by, "revision": self._revision})
 
-    def _save_backup(self, note: str) -> str:
+    def _save_backup(self, note: str, automatic: bool = False) -> str:
         info = self._pad.info
         details = {
             "model": info.model,
@@ -548,12 +552,18 @@ class Service:
             "active_profile": self._active,
         }
         try:
-            return backup.save(self.backup_root, info.serial or "unknown", dict(self._raw), details, note)
+            folder = backup.save(self.backup_root, info.serial or "unknown", dict(self._raw), details, note, automatic)
         except OSError as error:
             # Not "lost contact with the controller": the controller is fine, the disk is the problem.
             raise BackupFailed(
                 f"A backup could not be saved in {self.backup_root} ({error.strerror or error}). Nothing was changed."
             ) from error
+        if automatic:
+            try:
+                backup.prune(self.backup_root, info.serial or "unknown", AUTOMATIC_BACKUPS_KEPT)
+            except OSError:
+                pass  # tidying up old backups is never a reason to stop a change
+        return folder
 
     def _backup_if_new(self, note: str) -> None:
         """Keep a restore point of what is on the controller now, unless the newest one already matches."""
@@ -567,7 +577,7 @@ class Service:
                     return
             except (OSError, ValueError):
                 pass
-        self._save_backup(note)
+        self._save_backup(note, automatic=True)
 
     def _backup_before_first_change(self) -> None:
         """Once per connection, keep a restore point from just before the first change."""

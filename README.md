@@ -103,6 +103,10 @@ Kept in `~/.local/share/cyclone2-studio/backups/<serial>/<date-time>/`: the
 raw bytes of every block (`*.bin`, what a restore uses), a readable copy
 (`*.json`) and a `manifest.json`.
 
+The app keeps the newest 20 backups it took by itself for each controller,
+plus the very first one (the settings from before the app changed
+anything). Backups you make yourself are never removed.
+
 ## Still to be checked with the controller in hand
 
 These are written the way the official app writes them and read back

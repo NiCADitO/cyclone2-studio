@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import time
 
 from . import profile as codec
@@ -34,8 +35,11 @@ def encode_block(block: int, settings: dict) -> bytes:
     return codec.encode_profile(settings)
 
 
-def save(root: str, serial: str, blocks: dict[int, bytes], details: dict, note: str = "") -> str:
-    """Write a backup folder for `blocks` ({block number: raw bytes}); returns its path."""
+def save(root: str, serial: str, blocks: dict[int, bytes], details: dict, note: str = "", automatic: bool = False) -> str:
+    """Write a backup folder for `blocks` ({block number: raw bytes}); returns its path.
+
+    `automatic` marks a backup the app took by itself; only those are ever tidied away (see `prune`).
+    """
     stamp = time.strftime("%Y%m%d-%H%M%S")
     folder = os.path.join(root, serial or "unknown", stamp)
     suffix = 1
@@ -44,7 +48,7 @@ def save(root: str, serial: str, blocks: dict[int, bytes], details: dict, note: 
         folder = os.path.join(root, serial or "unknown", f"{stamp}-{suffix}")
     os.makedirs(folder)
     manifest = dict(details)
-    manifest.update({"taken": stamp, "serial": serial, "note": note, "blocks": {}})
+    manifest.update({"taken": stamp, "serial": serial, "note": note, "automatic": automatic, "blocks": {}})
     for block, raw in blocks.items():
         name = protocol.BLOCK_NAMES[block]
         with open(os.path.join(folder, name + ".bin"), "wb") as handle:
@@ -100,3 +104,36 @@ def list_all(root: str, serial: str | None = None) -> list[dict]:
             found.append(manifest)
     found.sort(key=lambda m: m.get("taken", ""), reverse=True)
     return found
+
+
+def is_automatic(manifest: dict) -> bool:
+    """Whether the app took this backup by itself (as opposed to the user asking for it)."""
+    if "automatic" in manifest:
+        return bool(manifest["automatic"])
+    return str(manifest.get("note", "")).startswith("Automatic:")  # backups from before the mark existed
+
+
+def _age_order(entry: dict) -> tuple:
+    """Sort key, oldest first, from the folder name: `date-time` or `date-time-N` for the Nth in one second."""
+    parts = os.path.basename(entry["folder"]).split("-")
+    extra = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 1
+    return (parts[0], parts[1] if len(parts) > 1 else "", extra)
+
+
+def prune(root: str, serial: str, keep: int) -> list[str]:
+    """Delete one controller's oldest automatic backups, keeping the newest `keep`. Returns the folders removed.
+
+    Never removed: backups the user made, and the controller's very first
+    backup, which holds its settings from before this app changed anything.
+    """
+    entries = sorted(list_all(root, serial), key=_age_order)
+    automatic = [entry for entry in entries[1:] if is_automatic(entry)]
+    removed = []
+    for entry in automatic[: max(0, len(automatic) - keep)]:
+        folder = entry["folder"]
+        if os.path.islink(folder):
+            continue
+        os.remove(os.path.join(folder, "manifest.json"))  # first, so a half-deleted backup is never offered for restoring
+        shutil.rmtree(folder)
+        removed.append(folder)
+    return removed
