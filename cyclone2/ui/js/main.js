@@ -1,7 +1,7 @@
 // The app shell: sidebar, profile tabs, page switching, saving, live events.
 
 import { api, openEvents } from "./api.js";
-import { button, clear, confirmDialog, h, promptDialog, svgIcon, toast } from "./dom.js";
+import { button, clear, confirmDialog, h, keepFocus, promptDialog, svgIcon, toast } from "./dom.js";
 import * as buttons from "./pages/buttons.js";
 import * as lighting from "./pages/lighting.js";
 import * as motion from "./pages/motion.js";
@@ -99,7 +99,10 @@ function context() {
 }
 
 function remount() {
-  if (!el.content) return;
+  if (el.content) keepFocus(el.content, drawPage);
+}
+
+function drawPage() {
   const top = el.content.scrollTop;
   if (app.mounted && app.mounted.destroy) app.mounted.destroy();
   app.mounted = null;

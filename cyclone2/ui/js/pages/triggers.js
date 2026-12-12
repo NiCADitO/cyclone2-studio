@@ -1,6 +1,6 @@
 // Triggers: dead zones, hair trigger and response curve for LT and RT.
 
-import { button, card, h, pageHead, segmented, slider } from "../dom.js";
+import { button, card, h, keepFocus, pageHead, segmented, slider } from "../dom.js";
 import { copyInto, curveEditor, zoneControls } from "../tuning.js";
 import { createMeter, percent } from "../widgets.js";
 
@@ -44,7 +44,8 @@ export function mount(root, ctx) {
     paintZones();
 
     const hairBox = h("div", { class: "stack" });
-    const paintHair = () => {
+    const paintHair = () => keepFocus(hairBox, drawHair);
+    const drawHair = () => {
       const view = hairView(trigger.hair_trigger);
       const store = (changes) => {
         const next = { ...hairView(trigger.hair_trigger), ...changes };
