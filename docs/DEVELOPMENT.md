@@ -1,0 +1,82 @@
+# Working on Cyclone 2 Studio
+
+Notes for anyone changing the app. To install and use it, see the
+[README](../README.md).
+
+## Run it without installing
+
+From the project folder:
+
+```bash
+bin/cyclone2-studio          # the app
+python3 -m cyclone2 info     # the command-line tools (list, info, monitor, ...)
+```
+
+`./install.sh --in-place` makes the menu entry point at this folder instead
+of a copy.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -t .
+```
+
+The tests use a simulated controller (`tests/fake_controller.py`), so they
+need no hardware and cannot change a real controller. They also run on
+every pull request.
+
+## Layout
+
+- `cyclone2/transport.py` - find the controller, raw packets over hidraw
+- `cyclone2/protocol.py` - command payloads and reply decoding
+- `cyclone2/profile.py` - stored blocks <-> readable settings (exact round trip)
+- `cyclone2/validate.py` - checks on settings before they are written
+- `cyclone2/defaults.py` - factory settings, for resets
+- `cyclone2/compat.py` - which firmware versions the app has been tried on
+- `cyclone2/device.py` - one-call-per-task access (read, verified write, ...)
+- `cyclone2/backup.py` - backup folders
+- `cyclone2/prefs.py` - the app's own choices (menu, theme), kept in a small
+  file in your config folder and never on the controller
+- `cyclone2/service.py` - background thread that owns the controller
+- `cyclone2/server.py` - local web API and interface files (127.0.0.1 only)
+- `cyclone2/app.py`, `cyclone2/window.py` - start-up and the desktop window
+- `cyclone2/ui/` - the interface (plain HTML, CSS and JavaScript)
+- `docs/PROTOCOL.md` - what is known about the protocol, and safety rules
+- `docs/screenshots/` - the pictures in the README
+- `udev/` - the access rule
+- `tests/` - automated tests, run against a simulated controller
+- `install.sh` - installer, updater and uninstaller
+
+## The controller
+
+- USB ids: `3537:1053` by cable, `3537:100b` through the wireless dongle.
+- The firmware versions the app has been tried on are listed in
+  `cyclone2/compat.py`. Anything else gets the "not tried" warning.
+
+## Still to be checked with the controller in hand
+
+These are written the way the official app writes them and read back
+correctly, but nobody has yet watched the controller do them:
+
+- that each button lights up the right spot in the input tester
+- which stored colour drives which physical light
+- macro recording from the controller, and holding a lighting frame while
+  editing
+- motion controls
+- that settings survive unplugging
+- over the dongle: whether Xbox mode is remembered after the controller has
+  been switched off completely (it is after the controller only went to
+  sleep)
+
+## Backup folders
+
+Backups are kept in
+`~/.local/share/cyclone2-studio/backups/<serial>/<date-time>/`: the raw
+bytes of every block (`*.bin`, what a restore uses), a readable copy
+(`*.json`) and a `manifest.json`.
+
+## Pictures in the README
+
+The pictures in `docs/screenshots/` show the app on the simulated
+controller, in a 1240 x 800 window, so no real serial number or folder
+name appears in them. Retake them when a change makes them out of date.

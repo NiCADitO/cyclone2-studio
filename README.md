@@ -1,46 +1,12 @@
 # Cyclone 2 Studio
 
-Change the settings on a GameSir Cyclone 2 controller from Linux. An
-independent, unofficial project: GameSir's own tool is Windows-only, so
-this talks to the controller's USB settings channel directly. It contains
-no GameSir code or artwork.
+Change the settings on a GameSir Cyclone 2 controller from Linux.
 
-Checked on a real Cyclone 2 (firmware 3.3.3) on Linux Mint 22, over a USB
-cable (`3537:1053`) and through its wireless dongle (`3537:100b`, dongle
-firmware 1.1.8).
+![The Overview page: a picture of the controller lights up the buttons being pressed, next to live stick and trigger readings](docs/screenshots/overview.png)
 
-## What it does
-
-- **Overview** - connection, battery, firmware, and a live tester for every
-  button, stick and trigger (what you press next to what the game receives)
-- **Buttons** - remap any button to other buttons, keyboard keys or mouse
-  buttons (up to three at once), turbo, toggle, a Shift layer, and macros on
-  the two back paddles
-- **Sticks** - dead zones, response curves, circle or square range, and
-  using a stick as the other stick, as direction keys, or as a mouse
-- **Triggers** - dead zones, response curves, hair trigger
-- **Vibration** - strength of each grip motor, with a test
-- **Lighting** - four animation slots of colour frames, brightness, speed,
-  sleep timer
-- **Motion** - use the tilt and turn sensors as a stick, keys or mouse
-- **Backups** - everything on the controller is saved before the first
-  change of each session and can be restored with one click
-- **Themes** - six looks for the app itself, including a light one and a
-  high-contrast one (under Backups & settings)
-
-Four profiles are stored on the controller itself, so settings keep working
-in games and on other computers with the app closed.
-
-Not included: firmware updates (use the official Windows app), Bluetooth,
-and stick/trigger calibration.
-
-**Other firmware versions.** Everything here was worked out on firmware
-3.3.3, and GameSir has released newer versions. If the controller reports a
-version that has not been tried, or the dongle does, the app says so in a bar under the profile tabs and beside the
-firmware number, and warns before restoring a backup taken on a different
-version. It still works as usual; the warning is there because settings
-could be shown or saved wrongly. The tried versions are listed in
-`cyclone2/compat.py`.
+GameSir's own tool is Windows-only. Cyclone 2 Studio is an independent,
+unofficial app that talks to the controller's USB settings channel
+directly. It contains no GameSir code or artwork.
 
 ## Install
 
@@ -50,32 +16,101 @@ curl -fsSL https://raw.githubusercontent.com/NiCADitO/cyclone2-studio/main/insta
 
 That is the whole install. It copies the app into your home folder, adds
 **Cyclone 2 Studio** to the applications menu, and asks for your password
-once so your user is allowed to talk to the controller. Run the same line
-again to update.
+once so your user is allowed to talk to the controller. It needs Python
+3.10 or newer.
 
-To remove it (your backups are kept):
+- **Update:** run the same line again.
+- **Remove:** run `~/.local/share/cyclone2-studio/app/install.sh --uninstall`.
+  Your backups are kept.
+- **Look before you run:** download the project and run `./install.sh`
+  from its folder. It does the same thing.
 
-```bash
-~/.local/share/cyclone2-studio/app/install.sh --uninstall
-```
+## Connect the controller
 
-If you would rather look before you run, download the project and run
-`./install.sh` from its folder; it does the same thing.
+1. Plug in the controller with a USB cable, or plug in its wireless
+   dongle. Bluetooth is not supported.
+2. Hold **View + Menu** for about 2 seconds until the Home light is green
+   (Xbox mode). Blue is PS4 mode and red is Switch mode; the settings
+   cannot be reached in those.
+3. Open **Cyclone 2 Studio** from the applications menu.
 
-Used on Linux Mint 22. Written to work on Ubuntu, Fedora and SteamOS as
-well, but not yet tried on them. Where the window libraries (GTK 3 and
-WebKit2GTK) cannot be installed, the app opens in your web browser instead.
+The app tells you if the controller is missing or in the wrong mode.
 
-## First use
+## What you can change
 
-Connect the controller by cable or dongle and hold **View + Menu** for
-about 2 seconds until the Home light is green (Xbox mode). Blue is PS4
-mode and red is Switch mode; the settings cannot be reached in those. The
-app tells you if the controller is in the wrong mode. Bluetooth is not
-supported.
+![The Buttons page: a labelled tile for every button around a picture of the controller, with the right bumper selected and set to turbo](docs/screenshots/buttons.png)
+
+- **Buttons** - remap a button to other buttons, keyboard keys or mouse
+  buttons (up to three at once), turbo, toggle, a Shift layer, and macros
+  on the two back paddles. Home and M cannot be changed.
+- **Sticks** - dead zones, response curves, circle or square range, and
+  using a stick as the other stick, as direction keys, or as a mouse
+- **Triggers** - dead zones, response curves, hair trigger
+- **Vibration** - strength of each grip motor, with a test
+- **Motion** - use the tilt and turn sensors as a stick, keys or mouse
+- **Lighting** - four animation slots of colour frames, brightness, speed,
+  sleep timer
+- **Backups & settings** - backups, report rate, and the app's theme
+
+The **Overview** page (the picture at the top) changes nothing. It shows
+connection, battery and firmware, and a live tester for every button,
+stick and trigger: what you press next to what the game receives.
 
 Changes are written to the controller as you make them and read back to
-confirm they were stored.
+confirm they were stored. The controller keeps four profiles itself, so
+your settings keep working in games and on other computers with the app
+closed. Most pages have a reset button that goes back to factory settings,
+and a whole profile can be reset at once.
+
+![The Sticks page: a live view of the stick, with sliders for its dead zones and output range](docs/screenshots/sticks.png)
+
+## Themes
+
+Six looks for the app itself, including a light one and a high-contrast
+one. Choose one under **Backups & settings**. The choice is kept on this
+computer, not on the controller.
+
+![The same page in the six themes: Emerald, Ocean, Ember, Amethyst, Daylight and High contrast](docs/screenshots/themes.png)
+
+## Backups and safety
+
+- Everything stored on the controller is backed up the first time the app
+  sees it, and again before the first change of each session. Any backup
+  can be put back from the **Backups & settings** page.
+- The app keeps the newest 20 backups it took by itself for each
+  controller, plus the very first one (the settings from before the app
+  changed anything). Backups you make yourself are never removed.
+- Backups are kept in `~/.local/share/cyclone2-studio/backups/`.
+- The app never sends the controller's firmware-update commands, writes
+  only the bytes that changed, and leaves bytes it does not understand
+  exactly as it found them.
+
+It is still software written without the manufacturer's help, tested on
+one controller. Use it at your own risk.
+
+## What it has been tried on
+
+- **Controller:** one Cyclone 2 on firmware 3.3.3, over a USB cable and
+  through its wireless dongle (dongle firmware 1.1.8).
+- **Computer:** Linux Mint 22. Written to work on Ubuntu, Fedora and
+  SteamOS as well, but not yet tried on them. Where the window libraries
+  (GTK 3 and WebKit2GTK) cannot be installed, the app opens in your web
+  browser instead.
+
+GameSir has released newer firmware. On a version that has not been tried,
+the app still works as usual, but it says so in a bar under the profile
+tabs and warns before restoring a backup taken on a different version,
+because settings could be shown or saved wrongly.
+
+**Not included:** firmware updates (use the official Windows app),
+Bluetooth, and stick or trigger calibration.
+
+**Not yet watched on the controller:** a few things are written the way
+the official app writes them and read back correctly, but nobody has yet
+watched the controller do them. Among them are motion controls, macro
+recording from the controller, and which stored colour drives which light.
+The full list is in
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#still-to-be-checked-with-the-controller-in-hand).
 
 ## Command line
 
@@ -95,74 +130,12 @@ Only `restore` writes to the controller. Close the app first: only one
 program can use the settings channel at a time. If the command is not
 found, it is at `~/.local/bin/cyclone2-studio`.
 
-To run from this folder without installing, use `bin/cyclone2-studio`
-(the app) or `python3 -m cyclone2 info` (the tools). `./install.sh
---in-place` makes the menu entry point at this folder instead of a copy.
+## For developers
 
-## Backups
-
-Kept in `~/.local/share/cyclone2-studio/backups/<serial>/<date-time>/`: the
-raw bytes of every block (`*.bin`, what a restore uses), a readable copy
-(`*.json`) and a `manifest.json`.
-
-The app keeps the newest 20 backups it took by itself for each controller,
-plus the very first one (the settings from before the app changed
-anything). Backups you make yourself are never removed.
-
-## Still to be checked with the controller in hand
-
-These are written the way the official app writes them and read back
-correctly, but nobody has yet watched the controller do them:
-
-- that each button lights up the right spot in the input tester
-- which stored colour drives which physical light
-- macro recording from the controller, and holding a lighting frame while
-  editing
-- motion controls
-- that settings survive unplugging
-- over the dongle: whether Xbox mode is remembered after the controller has
-  been switched off completely (it is after the controller only went to
-  sleep)
-
-## Layout
-
-- `cyclone2/transport.py` - find the controller, raw packets over hidraw
-- `cyclone2/protocol.py` - command payloads and reply decoding
-- `cyclone2/profile.py` - stored blocks <-> readable settings (exact round trip)
-- `cyclone2/validate.py` - checks on settings before they are written
-- `cyclone2/defaults.py` - factory settings, for resets
-- `cyclone2/compat.py` - which firmware versions the app has been tried on
-- `cyclone2/device.py` - one-call-per-task access (read, verified write, ...)
-- `cyclone2/backup.py` - backup folders
-- `cyclone2/prefs.py` - the app's own choices (menu, theme), kept in a small
-  file in your config folder and never on the controller
-- `cyclone2/service.py` - background thread that owns the controller
-- `cyclone2/server.py` - local web API and interface files (127.0.0.1 only)
-- `cyclone2/app.py`, `cyclone2/window.py` - start-up and the desktop window
-- `cyclone2/ui/` - the interface (plain HTML, CSS and JavaScript)
-- `docs/PROTOCOL.md` - what is known about the protocol, and safety rules
-- `udev/` - the access rule
-- `tests/` - automated tests, run against a simulated controller
-- `install.sh` - installer, updater and uninstaller
-
-## Tests
-
-```bash
-python3 -m unittest discover -s tests -t .
-```
-
-The tests use a simulated controller (`tests/fake_controller.py`), so they
-need no hardware and cannot change a real controller. They also run on
-every pull request.
-
-## Safety
-
-The app never sends the controller's firmware-update commands, keeps a
-backup before changing anything, writes only the bytes that changed, and
-leaves bytes it does not understand exactly as it found them.
-
-It is still software written without the manufacturer's help, tested on
-one controller. Use it at your own risk.
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) - running from a folder
+  without installing, the tests, and where everything is in the code
+- [docs/PROTOCOL.md](docs/PROTOCOL.md) - what is known about the
+  controller's protocol, and the safety rules the app follows
 
 ## Licence
 
