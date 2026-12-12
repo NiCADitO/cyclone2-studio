@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import __version__, defaults, keycodes
 from . import profile as codec
 from .device import NoReply, WriteNotStored
-from .service import BLOCK_IDS, NotConnected, Rejected, Service
+from .service import BLOCK_IDS, BackupFailed, NotConnected, Rejected, Service
 
 PACKAGE_ROOT = os.path.dirname(os.path.abspath(__file__))
 UI_ROOT = os.path.join(PACKAGE_ROOT, "ui")
@@ -138,6 +138,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._fail(409, str(error))
         except Rejected as error:
             self._fail(400, str(error))
+        except BackupFailed as error:
+            self._fail(507, str(error))
         except WriteNotStored as error:
             self._fail(502, f"The controller did not keep the change. Nothing else was altered. ({error})")
         except (NoReply, TimeoutError) as error:

@@ -37,6 +37,10 @@ class Rejected(ValueError):
     """A request was refused because its contents are not valid."""
 
 
+class BackupFailed(RuntimeError):
+    """A backup could not be saved, so the change that needed it was not made."""
+
+
 def _compact_inputs(inputs: dict) -> dict:
     pressed = [name for name, down in inputs["buttons"].items() if down]
     pressed += ["DPAD_" + name.upper() for name, down in inputs["dpad"].items() if down]
@@ -285,6 +289,15 @@ class Service:
                     detail="No Cyclone 2 found. Plug it in with a USB cable (or plug in its dongle).",
                 )
             return
+        # Nothing is changed without a backup, so there is no point connecting if none can be kept.
+        try:
+            os.makedirs(self.backup_root, exist_ok=True)
+            writable = os.access(self.backup_root, os.W_OK | os.X_OK)
+        except OSError:
+            writable = False
+        if not writable:
+            self._no_backups()
+            return
         usable = [info for info in controllers if info.accessible]
         if not usable:
             self._set_status(
@@ -318,8 +331,15 @@ class Service:
         self._last_live = None
         self._failures = 0
         info = pad.info
-        if not backup.list_all(self.backup_root, info.serial or "unknown"):
-            self._save_backup("Automatic: first time this controller was seen")
+        try:
+            if not backup.list_all(self.backup_root, info.serial or "unknown"):
+                self._save_backup("Automatic: first time this controller was seen")
+        except (BackupFailed, OSError):
+            pad.close()
+            self._pad = None
+            self._raw = {}
+            self._no_backups()
+            return
         self._set_status(
             connected=True,
             problem="",
@@ -338,6 +358,14 @@ class Service:
             battery=state["battery"] if state else None,
             charging=state["charging"] if state else None,
             backup_root=self.backup_root,
+        )
+
+    def _no_backups(self) -> None:
+        self._set_status(
+            connected=False,
+            problem="no_backups",
+            detail=f"Backups cannot be saved in {self.backup_root}. The app does not change a controller it cannot "
+            "back up first. Check that the folder can be written to and the disk is not full; this page carries on by itself.",
         )
 
     def _disconnect(self, detail: str) -> None:
@@ -484,12 +512,14 @@ class Service:
         changed = []
         if any(stored[block] != self._raw[block] for block in wanted):
             self._backup_if_new("Automatic: before restoring a backup")
-        for block in wanted:
-            if stored[block] != self._raw[block]:
-                self._write(block, stored[block])
-                changed.append(block)
-        if changed:
-            self._blocks_changed(changed, by="restore")
+        try:
+            for block in wanted:
+                if stored[block] != self._raw[block]:
+                    changed.append(block)  # listed before writing: a refused write is read back and shown too
+                    self._write(block, stored[block])
+        finally:
+            if changed:  # also when a later block failed, so the page shows what the controller holds now
+                self._blocks_changed(changed, by="restore")
         return {"restored": [protocol.BLOCK_NAMES[block] for block in changed]}
 
     # ---- device thread: helpers ---------------------------------------------
@@ -517,11 +547,20 @@ class Service:
             "firmware": self._firmware,
             "active_profile": self._active,
         }
-        return backup.save(self.backup_root, info.serial or "unknown", dict(self._raw), details, note)
+        try:
+            return backup.save(self.backup_root, info.serial or "unknown", dict(self._raw), details, note)
+        except OSError as error:
+            # Not "lost contact with the controller": the controller is fine, the disk is the problem.
+            raise BackupFailed(
+                f"A backup could not be saved in {self.backup_root} ({error.strerror or error}). Nothing was changed."
+            ) from error
 
     def _backup_if_new(self, note: str) -> None:
         """Keep a restore point of what is on the controller now, unless the newest one already matches."""
-        existing = backup.list_all(self.backup_root, self._pad.info.serial or "unknown")
+        try:
+            existing = backup.list_all(self.backup_root, self._pad.info.serial or "unknown")
+        except OSError:
+            existing = []
         if existing:
             try:
                 if backup.load(existing[0]["folder"]) == self._raw:
