@@ -33,6 +33,7 @@ export const api = {
   getBlock: (id) => request("GET", `block/${id}`),
   putBlock: (id, settings) => request("PUT", `block/${id}`, settings),
   resetBlock: (id) => request("POST", `block/${id}/reset`, {}),
+  resetButtons: (id) => request("POST", `block/${id}/reset`, { part: "buttons" }),
   setActive: (slot) => request("POST", "active", { slot }),
   setPrefs: (changes) => request("PUT", "prefs", changes),
   vibrate: (left, right, ms) => request("POST", "vibrate", { left, right, ms }),

@@ -170,8 +170,9 @@ class Service:
     def put_block(self, block: int, settings: dict) -> dict:
         return self._request(lambda: self._do_put_block(block, settings))
 
-    def reset_block(self, block: int) -> dict:
-        return self._request(lambda: self._do_reset_block(block))
+    def reset_block(self, block: int, part: str = "") -> dict:
+        """Factory settings for a block, or with part="buttons" only for its button assignments."""
+        return self._request(lambda: self._do_reset_block(block, part))
 
     def set_active(self, slot: int) -> int:
         return self._request(lambda: self._do_set_active(slot))
@@ -467,14 +468,21 @@ class Service:
             self._blocks_changed([block], by="app")
         return backup.decode_block(block, self._raw[block])
 
-    def _do_reset_block(self, block: int) -> dict:
+    def _do_reset_block(self, block: int, part: str = "") -> dict:
         self._need_pad()
+        if part not in ("", "buttons") or (part and block == protocol.LIGHT_BLOCK):
+            raise Rejected("That part of the settings cannot be reset on its own.")
         if block == protocol.LIGHT_BLOCK:
             new = defaults.default_light_bytes()
+        elif part == "buttons":
+            new = defaults.reset_buttons(self._raw[block])
         else:
             new = defaults.default_profile_bytes()
         if new != self._raw[block]:
-            self._backup_if_new(f"Automatic: before resetting {protocol.BLOCK_NAMES[block]}")
+            what = protocol.BLOCK_NAMES[block]
+            if part == "buttons":
+                what = "the buttons of " + ("the Shift layer" if block == protocol.SHIFT_BLOCK else f"profile {block}")
+            self._backup_if_new(f"Automatic: before resetting {what}")
             self._write(block, new)
             self._blocks_changed([block], by="reset")
         return backup.decode_block(block, self._raw[block])

@@ -1,6 +1,6 @@
 // Overview: what is connected, and a live tester for every input.
 
-import { card, h, pageHead, segmented } from "../dom.js";
+import { card, clear, h, pageHead, segmented } from "../dom.js";
 import { keyLabel } from "../keys.js";
 import { LABELS, axis, createMeter, createPad, createScope, percent } from "../widgets.js";
 
@@ -17,7 +17,9 @@ function summary(profile) {
   for (const [name, item] of Object.entries(profile.paddles)) note(name, item);
   for (const [name, item] of Object.entries(profile.triggers)) note(name, item);
   const zone = (stick) => (stick.deadzone.on ? `${stick.deadzone.start}–${stick.deadzone.end}%` : "off");
-  const list = (names) => (names.length ? names.map((name) => keyLabel(name)).join(", ") : "none");
+  const short = (name) => keyLabel(name).replace(/ \(.*\)$/, ""); // "L4 (back left)" → "L4"
+  // Up to two are named; more than that are counted, with the names in the tooltip.
+  const list = (names) => (names.length > 2 ? { text: `${names.length} buttons`, title: names.map(short).join(", ") } : names.length ? names.map(short).join(", ") : "none");
   return [
     ["Remapped", list(remapped)],
     ["Turbo", list(turbo)],
@@ -31,14 +33,16 @@ export function mount(root, ctx) {
   let view = "phy";
 
   const pad = createPad();
-  const pressed = h("div", { class: "muted", style: "min-height:1.5em" }, "Nothing pressed");
+  Object.assign(pad.node.style, { maxWidth: "500px", margin: "0 auto" });
+  const pressed = h("div", { class: "pressed-now" }, h("span", { class: "muted small" }, "Pressed now"), h("span", { class: "muted" }, "nothing"));
+  let pressedShown = "";
   const viewHint = h("p");
   // Games have no L4, R4 or M button to receive: they only ever see what those are mapped to.
   const paintView = () => {
     pad.dim(view === "out" ? ["L4", "R4", "M"] : []);
     viewHint.textContent = view === "out"
       ? "What a game receives after your remaps. L4, R4 and M are greyed out: games cannot see them, only the buttons or keys you map them to."
-      : "Every button you physically press, including the back paddles and M.";
+      : "Lights up every button you physically press, including the back paddles and M.";
   };
   const scopes = { ls: createScope(), rs: createScope() };
   const meters = { lt: createMeter(), rt: createMeter() };
@@ -65,14 +69,15 @@ export function mount(root, ctx) {
 
   root.append(
     pageHead("Overview", "Press buttons and move the sticks to check everything responds. Nothing on this page changes any setting."),
-    h("div", { class: "grid", style: "grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);align-items:start" },
+    h("div", { class: "grid overview-cols" },
       h("div", { class: "grid" },
         h("section", { class: "card" },
           h("header", null, h("div", { style: "flex:1;min-width:220px" }, h("h2", null, "Input tester"), viewHint),
             segmented({ value: view, options: [{ value: "phy", label: "What I press" }, { value: "out", label: "What the game gets" }], onChange: (value) => { view = value; paintView(); if (ctx.app.live) live(ctx.app.live); } })),
           pad.node, pressed),
         card(`Profile ${ctx.slot} at a glance`, null,
-          h("dl", { class: "kv" }, summary(profile).flatMap(([name, value]) => [h("dt", null, name), h("dd", null, value)])))),
+          h("dl", { class: "glance" }, summary(profile).map(([name, value]) => h("div", null, h("dt", null, name),
+            h("dd", { title: value.title || null }, value.text || value)))))),
       h("div", { class: "grid" },
         h("section", { class: "card" }, h("header", null, h("h2", null, "Sticks"), legend),
           h("div", { class: "grid cols-2" }, stickBox("Left", "ls"), stickBox("Right", "rs"))),
@@ -91,9 +96,16 @@ export function mount(root, ctx) {
   function live(state) {
     const shown = state[view];
     pad.update(shown);
-    const names = ORDER.filter((key) => shown.pressed.includes(key)).map((key) => LABELS[key] || key);
-    pressed.textContent = names.length ? `Pressed: ${names.join(" + ")}` : "Nothing pressed";
-    pressed.classList.toggle("muted", !names.length);
+    // A trigger is listed from the first bit of travel, with how far it is pulled.
+    const pull = { LT: shown.lt, RT: shown.rt };
+    const names = ORDER.filter((key) => shown.pressed.includes(key) || pull[key] > 0)
+      .map((key) => (key in pull ? `${key} ${percent(pull[key])}` : (LABELS[key] || key).replace(/ \(.*\)$/, "")));
+    const text = names.join("|");
+    if (text !== pressedShown) { // re-drawn only when it changes: state arrives many times a second
+      pressedShown = text;
+      clear(pressed).append(h("span", { class: "muted small" }, "Pressed now"),
+        ...(names.length ? names.map((name) => h("span", { class: "keycap" }, name)) : [h("span", { class: "muted" }, "nothing")]));
+    }
     for (const key of ["ls", "rs"]) {
       scopes[key].update(state.phy[key], state.out[key]);
       readouts[key].textContent = `x ${String(axis(state.out[key][0])).padStart(4)}  y ${String(-axis(state.out[key][1])).padStart(4)}`;

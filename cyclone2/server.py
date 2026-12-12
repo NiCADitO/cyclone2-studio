@@ -219,7 +219,7 @@ class _Handler(BaseHTTPRequestHandler):
         elif head == "block" and len(route) == 2 and method == "PUT":
             self._json(service.put_block(self._block(route[1]), self._body()))
         elif head == "block" and len(route) == 3 and route[2] == "reset" and method == "POST":
-            self._json(service.reset_block(self._block(route[1])))
+            self._json(service.reset_block(self._block(route[1]), str(self._body().get("part") or "")))
         elif method == "POST" and route == ["active"]:
             self._json({"active_profile": service.set_active(self._whole(self._body(), "slot", 0))})
         elif method == "POST" and route == ["vibrate"]:

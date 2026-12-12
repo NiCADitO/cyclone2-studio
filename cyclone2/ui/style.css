@@ -11,6 +11,16 @@
   --accent-ink: #06281a;
   --accent-soft: rgba(61, 220, 151, 0.14);
   --raw: #f5b547;
+  /* the controller picture */
+  --pad-body: #1c212b;
+  --pad-body-line: #5f6a82;
+  --pad-btn: #262d3a;
+  --pad-line: #74809a;
+  --pad-cap: #3a4354;
+  --pad-ink: #c9d0dc;
+  --pad-back: #222834;
+  --pad-sel: #28483f;
+  --leader: #6c7790;
   --danger: #ff6b6b;
   --danger-soft: rgba(255, 107, 107, 0.14);
   --radius: 12px;
@@ -116,10 +126,9 @@ h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacin
 .grid { display: grid; gap: 16px; }
 .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.split { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); align-items: start; }
 /* Lighting: the frame editor needs about 410px, so the side cards move below it in a narrow window. */
 .lighting-cols { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); align-items: start; }
-@media (max-width: 1050px) { .cols-2, .cols-3, .split, .lighting-cols { grid-template-columns: 1fr; } }
+@media (max-width: 1050px) { .cols-2, .cols-3, .lighting-cols, .overview-cols { grid-template-columns: 1fr; } }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 14px; align-content: start; }
 .card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -182,6 +191,14 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; text-align: right; }
 
+/* Overview: the tester beside the live readouts; a row of facts about the profile; what is pressed now */
+.overview-cols { grid-template-columns: minmax(0, 1fr) 336px; align-items: start; }
+.glance { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 18px; margin: 0; }
+.glance dt { color: var(--muted); font-size: 12.5px; }
+.glance dd { margin: 0; font-weight: 560; }
+.pressed-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 26px; }
+.keycap { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 620; white-space: nowrap; }
+
 .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); align-items: center; }
 .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
 .legend .out i { background: var(--accent); }
@@ -197,25 +214,28 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 
 /* ---- controller diagram ------------------------------------------------- */
 .pad { width: 100%; height: auto; display: block; }
-.pad .body { fill: var(--panel-2); stroke: var(--line-strong); stroke-width: 2; }
-.pad .part { fill: var(--bg); stroke: var(--line-strong); stroke-width: 1.6; transition: fill 0.05s; }
-.pad .back { stroke-dasharray: 4 3; }
-.pad text { fill: var(--muted); font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.pad .nub { fill: var(--line-strong); }
-.pad .trig-fill { fill: var(--accent); }
+.pad .body { fill: var(--pad-body); stroke: var(--pad-body-line); stroke-width: 2; }
+.pad .part { fill: var(--pad-btn); stroke: var(--pad-line); stroke-width: 1.6; transition: fill 0.05s; }
+.pad .back { fill: var(--pad-back); stroke-dasharray: 5 4; } /* dashed: on the back of the controller */
+.pad .arm, .pad .hit { fill: transparent; stroke: transparent; }
+.pad text { fill: var(--pad-ink); font-size: var(--pad-text, 14px); font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.pad .ic { fill: none; stroke: var(--pad-ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.pad .nub { fill: var(--pad-cap); pointer-events: none; }
+.pad .trig-fill { fill: var(--accent); pointer-events: none; }
 .pad .pick { cursor: pointer; outline: none; }
-.pad .pick:hover .part { stroke: var(--muted); }
+.pad .pick:hover .part { stroke: var(--text); }
 .pad .pick:focus-visible .part { stroke: var(--text); stroke-width: 3; }
 /* The state classes sit on each button's group; the shape inside is what changes. */
-.pad .changed .part { fill: var(--accent-soft); stroke: rgba(61, 220, 151, 0.55); }
-.pad .sel .part { stroke: var(--accent); stroke-width: 2.6; }
-.pad .down .part { fill: var(--accent); stroke: var(--accent); }
+.pad .sel .part { fill: var(--pad-sel); stroke: var(--accent); stroke-width: 3; stroke-dasharray: none; }
+.pad .down .part { fill: var(--accent); stroke: var(--accent); stroke-dasharray: none; }
 .pad .down text { fill: var(--accent-ink); }
+.pad .down .ic { stroke: var(--accent-ink); }
 .pad .down .nub { fill: var(--accent-ink); }
-.pad .off { opacity: 0.28; }
+.pad .off { opacity: 0.45; }
 /* Triggers show how far they are pulled as a bar, so pressing only lights the outline. */
-.pad g[data-key="LT"].down .part, .pad g[data-key="RT"].down .part { fill: var(--bg); }
-.pad g[data-key="LT"].down text, .pad g[data-key="RT"].down text { fill: var(--text); }
+.pad g[data-key="LT"].down .part, .pad g[data-key="RT"].down .part { fill: var(--pad-btn); }
+.pad g[data-key="LT"].down text, .pad g[data-key="RT"].down text { fill: var(--pad-ink); }
+.pad g[data-key="LT"] text.inked, .pad g[data-key="RT"] text.inked { fill: var(--accent-ink); } /* the copy of the name that shows on the bar */
 
 .scope { width: 100%; max-width: 240px; aspect-ratio: 1; display: block; margin: 0 auto; }
 .scope .ring { fill: var(--bg); stroke: var(--line-strong); stroke-width: 1.5; }
@@ -230,15 +250,50 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 .meter .phy { position: absolute; top: -2px; bottom: -2px; width: 3px; background: var(--raw); left: 0; border-radius: 2px; }
 .meter .zone { position: absolute; top: 0; bottom: 0; background: rgba(255, 107, 107, 0.16); }
 
-/* ---- lists -------------------------------------------------------------- */
-.list { display: grid; gap: 2px; }
-.list button { all: unset; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); }
-.list button:hover { background: var(--panel-2); }
-.list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.list button.on { background: var(--accent-soft); }
-.list button .what { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; text-align: right; }
-.list button.on .what, .list button .what.set { color: var(--accent); }
-.list h3 { padding: 10px 10px 4px; }
+/* ---- Buttons page: a named tile for every button, joined to the picture ---- */
+.diagram-card { gap: 10px; padding-bottom: 12px; }
+.diagram { position: relative; margin: 0 auto; }
+.diagram .pad { position: absolute; }
+.diagram:not(.stacked) .pad .name { display: none; } /* the tiles name the buttons */
+.diagram .leaders { position: absolute; left: 0; top: 0; pointer-events: none; }
+.leaders path { fill: none; stroke: var(--leader); stroke-width: 1.2; stroke-linejoin: round; }
+.leaders circle { fill: var(--leader); }
+.leaders .on path { stroke: var(--accent); stroke-width: 1.8; }
+.leaders .on circle { fill: var(--accent); }
+.tile { all: unset; box-sizing: border-box; position: absolute; height: 30px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--panel-2); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.tile b { font-weight: 600; flex: none; }
+.tile .what { color: var(--accent); font-weight: 560; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tile:hover { border-color: var(--muted); }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile.on { border: 2px solid var(--accent); padding: 0 9px; background: var(--accent-soft); }
+/* Held down on the controller right now: solid, like the pressed button in the picture. */
+.tile.down { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.tile.down .what { color: var(--accent-ink); }
+.diagram-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-size: 12.5px; color: var(--muted); }
+.diagram-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.diagram-legend .set { color: var(--accent); font-weight: 600; }
+.diagram-legend svg { width: 22px; height: 10px; }
+.diagram-legend svg path { stroke: var(--pad-line); stroke-width: 1.6; stroke-dasharray: 5 4; }
+/* Too narrow for tiles beside the picture: the picture first, the tiles in a grid under it. */
+.diagram.stacked { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; width: auto !important; height: auto !important; }
+.diagram.stacked .pad { position: static; grid-column: 1 / -1; width: min(100%, 480px) !important; margin: 0 auto 6px; }
+.diagram.stacked .tile { position: static; width: auto !important; }
+.diagram.stacked .leaders { display: none; }
+
+/* The editor under the diagram: the button's name, then what it does beside its turbo and toggle. */
+.editor-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 24px; align-items: start; }
+.editor-row .who { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; }
+.editor-row .who h2 { font-size: 17px; }
+.editor-row .who span { color: var(--muted); font-size: 12.5px; }
+.editor-row .job { min-width: 0; display: grid; gap: 8px; justify-items: start; }
+.editor-row .job .label { font-weight: 520; }
+/* What sits under the choice takes the choice's width, however long the longest name in a list is. */
+.editor-row .job > .stack, .editor-row .job > .hint { width: 0; min-width: 100%; }
+.editor-row .extras { min-width: 0; display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }
+.editor-row .extras > .field { flex: 1 1 200px; min-width: 0; }
+.editor-row .extras > .switch { flex: 0 0 212px; }
+.editor-row .wide { grid-column: 1 / -1; min-width: 0; }
+@media (max-width: 1050px) { .editor-row { grid-template-columns: minmax(0, 1fr); } }
 
 table.plain { width: 100%; border-collapse: collapse; }
 table.plain th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 8px 6px 0; border-bottom: 1px solid var(--line); }
