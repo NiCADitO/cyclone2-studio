@@ -42,7 +42,7 @@ class Cyclone2:
         controllers = find_controllers()
         if not controllers:
             raise NoController(
-                "No Cyclone 2 found. Plug it in by USB and put it in XInput mode: "
+                "No Cyclone 2 found. Connect it by USB cable or its dongle and put it in Xbox mode: "
                 "hold View + Menu for 2 seconds until the Home light is green."
             )
         return cls(controllers[0])

@@ -30,10 +30,10 @@ def cmd_list(_args) -> int:
     controllers = find_controllers()
     if not controllers:
         print("No Cyclone 2 config channel found.")
-        print("Plug the controller in by USB and hold View + Menu for 2 s until the Home light is green.")
+        print("Connect it by USB cable or its dongle and hold View + Menu for 2 s until the Home light is green.")
         return 1
     for info in controllers:
-        access = "ok" if info.accessible else "NO ACCESS (install the udev rule)"
+        access = "ok" if info.accessible else "NO ACCESS (run install.sh again to add the access rule)"
         print(f"{info.path}  {info.vendor_id:04x}:{info.product_id:04x}  {info.model}  serial={info.serial or '-'}  access={access}")
     return 0
 
