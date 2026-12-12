@@ -53,7 +53,8 @@ class _App(Gtk.Application):
     def _build_window(self):
         window = Gtk.ApplicationWindow(application=self, title=TITLE)
         window.set_default_size(1240, 820)
-        window.set_size_request(900, 600)
+        # Below 1050 px the pages fall back to one column, which hides the Buttons editor far down the page.
+        window.set_size_request(1060, 600)
         window.set_wmclass("cyclone2-studio", "cyclone2-studio")
         if os.path.exists(ICON):
             try:
