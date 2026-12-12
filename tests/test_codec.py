@@ -35,6 +35,24 @@ class RoundTrip(unittest.TestCase):
             codec.decode_light(bytes(LIGHT_BLOCK_LEN + 1))
 
 
+class Names(unittest.TestCase):
+    def stored(self, name: str) -> str:
+        raw = codec.encode_name(name)
+        self.assertEqual(len(raw), codec.NAME_LEN)
+        return raw.split(b"\0", 1)[0].decode("utf-8")
+
+    def test_names_ending_in_a_multi_byte_character_are_kept_whole(self):
+        for name in ("Racing", "Caf\u00e9", "\u00e9", "\u65e5\u672c", "FPS \U0001f3af", "Pok\u00e9mon"):
+            self.assertEqual(self.stored(name), name)
+
+    def test_long_names_are_cut_at_31_bytes(self):
+        self.assertEqual(self.stored("a" * 40), "a" * 31)
+
+    def test_a_character_cut_in_half_by_the_limit_is_dropped(self):
+        self.assertEqual(self.stored("a" * 30 + "\u00e9"), "a" * 30)  # the accent would need bytes 31 and 32
+        self.assertEqual(self.stored("a" * 29 + "\u00e9"), "a" * 29 + "\u00e9")  # fits exactly
+
+
 class Validation(unittest.TestCase):
     def test_factory_settings_are_valid(self):
         validate.check_block(1, defaults.default_profile())
