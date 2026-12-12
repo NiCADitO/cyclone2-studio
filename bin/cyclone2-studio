@@ -1,0 +1,5 @@
+#!/bin/sh
+# Start Cyclone 2 Studio from wherever this folder lives.
+here=$(dirname "$(readlink -f "$0")")
+cd "$here/.." || exit 1
+exec python3 -m cyclone2.app "$@"

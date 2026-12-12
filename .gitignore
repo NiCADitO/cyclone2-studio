@@ -1,0 +1,7 @@
+# Python
+__pycache__/
+*.pyc
+
+# Backups of a real controller's settings (the folder name is its serial number).
+# The app keeps its own under ~/.local/share/cyclone2-studio/backups.
+/backups/

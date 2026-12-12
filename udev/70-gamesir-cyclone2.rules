@@ -1,0 +1,22 @@
+# GameSir Cyclone 2 - let the logged-in desktop user open the controller's
+# configuration channel (the vendor HID interface, usage page 0xFFF0).
+#
+# Without this rule /dev/hidrawN for the controller is root-only and the
+# config app cannot talk to it. "uaccess" grants access to whoever is logged
+# in at the machine, the same mechanism Steam's controller rules use.
+#
+# Product IDs (vendor 3537 = GameSir):
+#   1053  Cyclone 2, wired, XInput mode (hall/ADC revision)
+#   101d  Cyclone 2, wired, XInput mode (earlier revision)
+#   102a  Cyclone 2 2.4G dongle
+#   100b  Cyclone 2 2.4G dongle (hall/ADC revision)
+#
+# Install:
+#   sudo install -m 644 70-gamesir-cyclone2.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules
+#   sudo udevadm trigger --subsystem-match=hidraw
+
+KERNEL=="hidraw*", ATTRS{idVendor}=="3537", ATTRS{idProduct}=="1053", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="3537", ATTRS{idProduct}=="101d", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="3537", ATTRS{idProduct}=="102a", MODE="0660", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="3537", ATTRS{idProduct}=="100b", MODE="0660", TAG+="uaccess"
