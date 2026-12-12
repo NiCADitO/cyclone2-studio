@@ -212,7 +212,7 @@ function renderTabs() {
   for (const slot of [1, 2, 3, 4]) {
     el.tabs.append(h("button", {
       type: "button", class: `tab${slot === app.slot ? " on" : ""}`, role: "tab", "aria-selected": String(slot === app.slot),
-      title: slot === app.slot ? "Active on the controller" : "Switch the controller to this profile",
+      title: `${profileName(slot)}: ${slot === app.slot ? "active on the controller" : "switch the controller to this profile"}`,
       onclick: () => chooseSlot(slot),
     }, h("span", { class: "n" }, slot), h("span", { class: "nm" }, profileName(slot))));
   }

@@ -62,13 +62,15 @@ h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacin
 
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .topbar { display: flex; align-items: center; gap: 14px; padding: 12px 24px; border-bottom: 1px solid var(--line); background: var(--bg); min-height: 60px; }
-.tabs { display: flex; gap: 6px; }
-.tab { all: unset; cursor: pointer; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); display: flex; gap: 8px; align-items: center; max-width: 190px; }
-.tab .n { font-weight: 650; }
-.tab .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Long profile names shorten (with "…") before anything is pushed off the bar; short ones keep their width. */
+.tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, max-content); gap: 6px; min-width: 0; }
+.tab { all: unset; cursor: pointer; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); display: flex; gap: 8px; align-items: center; max-width: 190px; min-width: 0; }
+.tab .n { font-weight: 650; flex: none; }
+.tab .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tab:hover { color: var(--text); border-color: var(--line-strong); }
 .tab.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 .topbar .spacer { flex: 1; }
+.topbar > .row, .save-state { flex: none; }
 .save-state { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .save-state.error { color: var(--danger); }
 .save-state.saved { color: var(--accent); }
@@ -93,7 +95,9 @@ h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacin
 .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .split { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); align-items: start; }
-@media (max-width: 1050px) { .cols-2, .cols-3, .split { grid-template-columns: 1fr; } }
+/* Lighting: the frame editor needs about 410px, so the side cards move below it in a narrow window. */
+.lighting-cols { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); align-items: start; }
+@media (max-width: 1050px) { .cols-2, .cols-3, .split, .lighting-cols { grid-template-columns: 1fr; } }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; display: grid; gap: 14px; align-content: start; }
 .card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
