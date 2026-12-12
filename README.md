@@ -133,7 +133,18 @@ correctly, but nobody has yet watched the controller do them:
 - `cyclone2/ui/` - the interface (plain HTML, CSS and JavaScript)
 - `docs/PROTOCOL.md` - what is known about the protocol, and safety rules
 - `udev/` - the access rule
+- `tests/` - automated tests, run against a simulated controller
 - `install.sh` - installer, updater and uninstaller
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -t .
+```
+
+The tests use a simulated controller (`tests/fake_controller.py`), so they
+need no hardware and cannot change a real controller. They also run on
+every pull request.
 
 ## Safety
 
