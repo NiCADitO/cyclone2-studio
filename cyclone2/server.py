@@ -18,7 +18,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, defaults, keycodes
+from . import __version__, defaults, keycodes, prefs
 from . import profile as codec
 from .device import NoReply, WriteNotStored
 from .service import BLOCK_IDS, BackupFailed, NotConnected, Rejected, Service
@@ -176,6 +176,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path in ("", "/"):
             with open(os.path.join(UI_ROOT, "index.html"), encoding="utf-8") as handle:
                 page = handle.read().replace("{{TOKEN}}", self.token)
+            page = page.replace("{{SIDEBAR}}", prefs.load()["sidebar"])  # drawn right from the first frame
             self._send(200, page.encode(), "text/html; charset=utf-8")
             return
         if not path.startswith("/ui/"):
@@ -235,6 +236,15 @@ class _Handler(BaseHTTPRequestHandler):
             self._json({"ok": True})
         elif method == "POST" and route == ["reload"]:
             self._json(service.reload())
+        elif method == "GET" and route == ["prefs"]:
+            self._json(prefs.load())
+        elif method == "PUT" and route == ["prefs"]:
+            try:
+                self._json(prefs.save(self._body()))
+            except ValueError as error:
+                raise Rejected(str(error)) from None
+            except OSError as error:
+                self._fail(507, f"The preferences file could not be written ({error.strerror or error}).")
         elif method == "GET" and route == ["backups"]:
             self._json({"root": service.backup_root, "backups": service.list_backups()})
         elif method == "POST" and route == ["backups"]:

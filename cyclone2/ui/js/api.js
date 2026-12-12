@@ -34,6 +34,7 @@ export const api = {
   putBlock: (id, settings) => request("PUT", `block/${id}`, settings),
   resetBlock: (id) => request("POST", `block/${id}/reset`, {}),
   setActive: (slot) => request("POST", "active", { slot }),
+  setPrefs: (changes) => request("PUT", "prefs", changes),
   vibrate: (left, right, ms) => request("POST", "vibrate", { left, right, ms }),
   lightPreview: (playing, frame = 0) => request("POST", "light-preview", { playing, frame }),
   macroRecord: (paddle, state) => request("POST", "macro-record", { paddle, state }),

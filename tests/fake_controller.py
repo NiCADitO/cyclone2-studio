@@ -7,6 +7,7 @@ service against it with backups going to a temporary folder.
 
 from __future__ import annotations
 
+import os
 import tempfile
 import time
 import unittest
@@ -125,7 +126,9 @@ class ServiceCase(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.backup_root = folder.name
+        self.config_home = os.path.join(folder.name, "config")  # the app's preferences file goes here, never in the real home folder
         for patcher in (
+            mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": self.config_home}),
             mock.patch("cyclone2.device.Channel", lambda path: self.channel),
             mock.patch("cyclone2.service.find_controllers", lambda: [INFO]),
             mock.patch.object(Cyclone2, "REPLY_TIMEOUT", 0.01),

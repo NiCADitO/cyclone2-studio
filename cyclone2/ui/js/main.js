@@ -11,15 +11,18 @@ import * as sticks from "./pages/sticks.js";
 import * as triggers from "./pages/triggers.js";
 import * as vibration from "./pages/vibration.js";
 
+// The menu, in order. A heading starts a group: first the pages that change the profile picked at the top,
+// then the pages that change the controller whichever profile is picked.
 const PAGES = [
   { id: "overview", label: "Overview", page: overview, icon: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M8 10v4M6 12h4"/><path d="M15.500 11h.01M18 13h.01"/>' },
+  { heading: "Profile settings" },
   { id: "buttons", label: "Buttons", page: buttons, icon: '<circle cx="12" cy="6" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="12" r="2.500"/><circle cx="12" cy="18" r="2.500"/>' },
   { id: "sticks", label: "Sticks", page: sticks, icon: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.500"/>' },
   { id: "triggers", label: "Triggers", page: triggers, icon: '<path d="M5 20V10a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v10"/><path d="M9 20v-6h6v6"/>' },
   { id: "vibration", label: "Vibration", page: vibration, icon: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.500 9v6M19.500 9v6"/>' },
-  { id: "lighting", label: "Lighting", page: lighting, icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M18.700 5.300l-1.800 1.800M7.100 16.900l-1.800 1.800"/>' },
   { id: "motion", label: "Motion", page: motion, icon: '<path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>' },
-  { divider: true },
+  { heading: "Controller settings" },
+  { id: "lighting", label: "Lighting", page: lighting, icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M18.700 5.300l-1.800 1.800M7.100 16.900l-1.800 1.800"/>' },
   { id: "settings", label: "Backups & settings", page: settings, icon: '<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>' },
 ];
 const BLOCK_IDS = ["1", "2", "3", "4", "shift", "light"];
@@ -163,12 +166,40 @@ function offlinePanel() {
 
 // ---- shell -----------------------------------------------------------------
 
-function renderNav() {
-  clear(el.nav);
+function buildNav() {
+  el.pages = {};
   for (const entry of PAGES) {
-    if (entry.divider) { el.nav.append(h("hr")); continue; }
-    el.nav.append(h("button", { type: "button", class: entry.id === app.pageId ? "on" : "", "aria-current": entry.id === app.pageId ? "page" : null, onclick: () => go(entry.id) },
-      svgIcon(entry.icon), entry.label));
+    if (entry.heading) { el.nav.append(h("h3", null, entry.heading)); continue; }
+    // The name is a tooltip beside the icon while the menu is collapsed.
+    el.pages[entry.id] = h("button", { type: "button", onclick: () => go(entry.id) }, svgIcon(entry.icon), h("span", { class: "label" }, entry.label));
+    el.nav.append(el.pages[entry.id]);
+  }
+}
+
+function renderNav() {
+  for (const [id, node] of Object.entries(el.pages)) {
+    node.classList.toggle("on", id === app.pageId);
+    if (id === app.pageId) node.setAttribute("aria-current", "page");
+    else node.removeAttribute("aria-current");
+  }
+}
+
+// The ☰ button folds the menu down to its icons. The app keeps the choice for next time.
+function paintSidebar() {
+  const open = el.root.dataset.sidebar !== "collapsed";
+  el.burger.setAttribute("aria-expanded", String(open));
+  el.burger.title = open ? "Collapse the menu" : "Expand the menu";
+}
+
+async function toggleSidebar() {
+  const next = el.root.dataset.sidebar === "collapsed" ? "open" : "collapsed";
+  el.root.dataset.sidebar = next;
+  paintSidebar();
+  try {
+    await api.setPrefs({ sidebar: next });
+  } catch (error) {
+    if (!app.prefsWarned) toast(`This will not be remembered next time. ${error.message}`, true);
+    app.prefsWarned = true; // once is enough: the menu itself still works
   }
 }
 
@@ -176,16 +207,16 @@ function renderDevice() {
   const status = app.status;
   clear(el.device);
   if (!status.connected) {
-    el.device.append(h("div", { class: "row" }, h("span", { class: "row" }, h("span", { class: "dot bad" }), h("span", { class: "muted" }, "Not connected"))));
+    el.device.append(h("div", { class: "row" }, h("span", { class: "row", title: "Not connected" }, h("span", { class: "dot bad" }), h("span", { class: "state muted" }, "Not connected"))));
     return;
   }
   const level = status.battery;
   el.device.append(
-    h("div", { class: "row" }, h("span", { class: "row" }, h("span", { class: "dot ok" }), h("b", null, "Connected")),
+    h("div", { class: "row" }, h("span", { class: "row", title: `Connected: ${status.device.model}, firmware ${status.firmware.controller || "?"}` }, h("span", { class: "dot ok" }), h("b", { class: "state" }, "Connected")),
       level === null || level === undefined ? null :
         h("span", { class: `battery${level <= 15 && !status.charging ? " low" : ""}`, title: status.charging ? "Charging" : "Battery" },
           h("i", null, h("b", { style: `width:${Math.max(6, Math.min(100, level)) * 0.2}px` })), `${level}%${status.charging ? " ⚡" : ""}`)),
-    h("div", { class: "muted small" }, `${status.device.model} · firmware ${status.firmware.controller || "?"}`,
+    h("div", { class: "about muted small" }, `${status.device.model} · firmware ${status.firmware.controller || "?"}`,
       status.compat && !status.compat.firmware_tested ? h("span", { class: "untested" }, " · untested") : null));
 }
 
@@ -261,7 +292,9 @@ async function resetProfile() {
 }
 
 function buildShell() {
-  el.nav = h("nav", { class: "nav", "aria-label": "Pages" });
+  el.root = document.getElementById("app");
+  el.nav = h("nav", { class: "nav", id: "menu", "aria-label": "Pages" });
+  el.burger = h("button", { type: "button", class: "burger", "aria-label": "Menu", "aria-controls": "menu", onclick: toggleSidebar }, svgIcon('<path d="M4 7h16M4 12h16M4 17h16"/>'));
   el.device = h("div", { class: "device" });
   // Choosing a tab switches the controller itself to that profile; the label says so.
   el.tabsLabel = h("span", { class: "tabs-label hidden", title: "The profile the controller is using now. Choosing another one switches the controller to it." }, "Active profile");
@@ -270,12 +303,14 @@ function buildShell() {
   el.tools = h("div", { class: "row hidden" }, button("Rename", renameProfile, "ghost sm"), button("Reset profile", resetProfile, "ghost sm"));
   el.notice = h("div", { class: "notice hidden", role: "status" });
   el.content = h("main", { class: "content" });
-  clear(document.getElementById("app")).append(
+  clear(el.root).append(
     h("aside", { class: "sidebar" },
-      h("div", { class: "brand" }, h("img", { src: "/ui/icon.svg", alt: "" }), h("div", null, h("b", null, "Cyclone 2 Studio"), h("span", null, "Unofficial settings tool"))),
+      h("div", { class: "brand" }, el.burger, h("div", null, h("b", null, "Cyclone 2 Studio"), h("span", null, "Unofficial settings tool"))),
       el.nav, el.device),
     h("div", { class: "main" }, h("div", { class: "topbar" }, el.tabsLabel, el.tabs, h("div", { class: "spacer" }), el.save, el.tools), el.notice, el.content));
+  buildNav();
   renderNav();
+  paintSidebar();
   renderDevice();
   remount();
 }

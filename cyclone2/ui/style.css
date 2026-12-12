@@ -35,19 +35,38 @@ h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacin
 
 /* ---- shell ------------------------------------------------------------- */
 #app { display: grid; grid-template-columns: 224px 1fr; height: 100vh; }
+#app[data-sidebar="collapsed"] { grid-template-columns: 64px 1fr; }
 
-.sidebar { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 18px 12px 14px; gap: 4px; min-height: 0; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 2px 8px 16px; }
-.brand img { width: 30px; height: 30px; }
-.brand b { font-size: 15px; font-weight: 650; display: block; line-height: 1.2; }
-.brand span { font-size: 11.5px; color: var(--muted); }
+/* The ☰ button sits at the same spot whether the menu is open or collapsed, so it can be clicked again without moving the pointer. */
+.sidebar { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 12px 12px 14px; gap: 4px; min-height: 0; position: relative; z-index: 2; }
+.brand { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 2px; margin-bottom: 12px; flex: none; }
+.brand b { font-size: 15px; font-weight: 650; display: block; line-height: 1.2; white-space: nowrap; }
+.brand span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.burger { all: unset; box-sizing: border-box; flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
+.burger svg { width: 20px; height: 20px; }
+.burger:hover { background: var(--panel-2); color: var(--text); }
 .nav { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; }
-.nav button { all: unset; display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; font-weight: 520; }
+.nav h3 { padding: 14px 10px 6px; white-space: nowrap; }
+.nav button { all: unset; display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; font-weight: 520; white-space: nowrap; }
 .nav button svg { width: 18px; height: 18px; flex: none; }
 .nav button:hover { background: var(--panel-2); color: var(--text); }
 .nav button.on { background: var(--accent-soft); color: var(--accent); }
-.nav button:focus-visible, .btn:focus-visible, .tab:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.nav hr { border: 0; border-top: 1px solid var(--line); margin: 8px 6px; }
+.nav button:focus-visible, .burger:focus-visible, .btn:focus-visible, .tab:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Collapsed: icons only. A page's name shows beside its icon on hover or keyboard focus; a heading becomes a dividing line. */
+#app[data-sidebar="collapsed"] .sidebar { padding-left: 14px; padding-right: 13px; } /* with the 1px edge line: 36px left for the icons */
+#app[data-sidebar="collapsed"] .brand { padding-left: 0; padding-right: 0; }
+#app[data-sidebar="collapsed"] .brand div { display: none; }
+#app[data-sidebar="collapsed"] .nav { overflow: visible; } /* or the names beside the icons would be cut off */
+#app[data-sidebar="collapsed"] .nav h3 { height: 1px; padding: 0; margin: 8px 4px; background: var(--line); overflow: hidden; color: transparent; }
+#app[data-sidebar="collapsed"] .nav button { position: relative; justify-content: center; padding: 9px 0; }
+#app[data-sidebar="collapsed"] .nav .label { position: absolute; left: calc(100% + 22px); top: 50%; transform: translateY(-50%); padding: 4px 9px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 12.5px; font-weight: 560; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none; }
+#app[data-sidebar="collapsed"] .nav button:hover .label, #app[data-sidebar="collapsed"] .nav button:focus-visible .label { opacity: 1; }
+#app[data-sidebar="collapsed"] .device { margin: 0 -10px; padding: 12px 0 0; justify-items: center; }
+#app[data-sidebar="collapsed"] .device .row { flex-direction: column; gap: 9px; }
+#app[data-sidebar="collapsed"] .device .state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* still read out by a screen reader */
+#app[data-sidebar="collapsed"] .device .about { display: none; }
+#app[data-sidebar="collapsed"] .battery { flex-direction: column; gap: 4px; font-size: 12px; }
 
 .device { border-top: 1px solid var(--line); padding: 12px 8px 0; display: grid; gap: 6px; }
 .device .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
