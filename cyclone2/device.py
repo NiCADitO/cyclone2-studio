@@ -29,8 +29,13 @@ class Cyclone2:
         self.channel = Channel(info.path)
         self.last_state_report: bytes | None = None
         self.unsolicited: list[bytes] = []
-        self.channel.drain()
-        self.heartbeat()
+        try:
+            self.channel.drain()
+            self.heartbeat()
+        except BaseException:
+            # Close it again, or the lock just taken would block this app's own next attempt.
+            self.channel.close()
+            raise
 
     @classmethod
     def open_first(cls) -> "Cyclone2":

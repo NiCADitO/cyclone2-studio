@@ -140,6 +140,7 @@ function offlinePanel() {
     wrong_mode: "The controller is in the wrong mode",
     no_access: "Permission needed",
     in_use: "The controller is busy",
+    no_backups: "Backups cannot be saved",
     service: "The app lost its background service",
   };
   const extra = [];
