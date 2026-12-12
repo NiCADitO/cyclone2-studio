@@ -300,11 +300,8 @@ def decode_profile(data: bytes) -> dict:
 def encode_name(name: str) -> bytes:
     """A profile name as the controller stores it (UTF-8, at most 31 bytes)."""
     raw = name.encode("utf-8")[: NAME_LEN - 1]
-    # do not cut a multi-byte character in half
-    while raw and (raw[-1] & 0xC0) == 0x80:
-        raw = raw[:-1]
-    if raw and raw[-1] >= 0xC0:
-        raw = raw[:-1]
+    # the cut can land inside a multi-byte character: drop that half character, and nothing else
+    raw = raw.decode("utf-8", errors="ignore").encode("utf-8")
     return raw.ljust(NAME_LEN, b"\0")
 
 
