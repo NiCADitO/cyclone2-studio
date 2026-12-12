@@ -1,4 +1,4 @@
-"""The app's own preferences: how its window is arranged. Nothing here is stored on the controller.
+"""The app's own preferences: how its window is arranged and coloured. Nothing here is stored on the controller.
 
 They are kept in a small file in the user's config folder. The page cannot
 remember them itself, because its address changes every time the app starts.
@@ -11,7 +11,11 @@ import os
 import tempfile
 
 # Every preference and the values it may take. The first value is the default.
-CHOICES = {"sidebar": ("open", "collapsed")}
+CHOICES = {
+    "sidebar": ("open", "collapsed"),
+    # The colours of each theme are in ui/style.css, and the names shown for them in ui/js/pages/settings.js.
+    "theme": ("emerald", "ocean", "ember", "amethyst", "daylight", "contrast"),
+}
 
 
 def default_path() -> str:

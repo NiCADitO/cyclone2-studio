@@ -371,7 +371,7 @@ export function mount(root, ctx) {
   }
 
   const legend = h("div", { class: "diagram-legend" },
-    h("span", null, h("span", { class: "set" }, "Green text"), "changed from factory settings"),
+    h("span", null, h("span", { class: "set" }, "Highlighted text"), "changed from factory settings"),
     h("span", null, h("svg", { viewBox: "0 0 22 10", "aria-hidden": "true" }, h("path", { d: "M1 5H21" })), "on the back of the controller"),
     h("span", null, "Home and M cannot be changed"));
 

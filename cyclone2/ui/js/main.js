@@ -97,7 +97,7 @@ function context() {
     app, api, meta: app.meta, status: app.status,
     slot: app.slot, blockId,
     profile: app.blocks[blockId], shift: app.blocks.shift, light: app.blocks.light,
-    save, saveProfile: () => save(blockId), remount, reloadBlocks, go,
+    save, saveProfile: () => save(blockId), remount, reloadBlocks, go, remember,
   };
 }
 
@@ -191,16 +191,26 @@ function paintSidebar() {
   el.burger.title = open ? "Collapse the menu" : "Expand the menu";
 }
 
-async function toggleSidebar() {
+function toggleSidebar() {
   const next = el.root.dataset.sidebar === "collapsed" ? "open" : "collapsed";
   el.root.dataset.sidebar = next;
   paintSidebar();
-  try {
-    await api.setPrefs({ sidebar: next });
-  } catch (error) {
-    if (!app.prefsWarned) toast(`This will not be remembered next time. ${error.message}`, true);
-    app.prefsWarned = true; // once is enough: the menu itself still works
-  }
+  remember({ sidebar: next });
+}
+
+/**
+ * Keep a choice about the app itself (the menu, the theme) for next time. The choice is in
+ * use already; if it cannot be stored, say so once for each kind of choice.
+ */
+function remember(changes) {
+  const kind = Object.keys(changes).join();
+  // one at a time, so that the last choice made is also the last one stored
+  app.stored = (app.stored || Promise.resolve()).then(() => api.setPrefs(changes)).catch((error) => {
+    app.prefsWarned = app.prefsWarned || new Set();
+    if (!app.prefsWarned.has(kind)) toast(`This will not be remembered next time. ${error.message}`, true);
+    app.prefsWarned.add(kind);
+  });
+  return app.stored;
 }
 
 function renderDevice() {

@@ -1,8 +1,39 @@
-// Backups & settings: restore points, per-profile options, and about.
+// Backups & settings: restore points, the app's theme, per-profile options, and about.
 
-import { button, card, clear, confirmDialog, h, pageHead, promptDialog, segmented, toast, toggle } from "../dom.js";
+import { button, card, clear, confirmDialog, field, h, pageHead, promptDialog, segmented, toast, toggle } from "../dom.js";
 
 const RATES = [{ value: 0, label: "250 Hz" }, { value: 1, label: "500 Hz" }, { value: 2, label: "1000 Hz" }];
+
+// The looks the app can take. Their colours are in style.css, one block per id, and the ids the
+// app will store are in cyclone2/prefs.py; tests/test_themes.py keeps the three in step.
+const THEMES = [
+  { id: "emerald", name: "Emerald" },
+  { id: "ocean", name: "Ocean" },
+  { id: "ember", name: "Ember" },
+  { id: "amethyst", name: "Amethyst" },
+  { id: "daylight", name: "Daylight" },
+  { id: "contrast", name: "High contrast" },
+];
+
+/** One tile per theme. Picking one changes the whole app at once and keeps the choice for next time. */
+function themePicker(ctx) {
+  const page = document.documentElement;
+  const current = () => (THEMES.some((theme) => theme.id === page.dataset.theme) ? page.dataset.theme : THEMES[0].id);
+  const tiles = THEMES.map((theme) => h("button", { type: "button", class: "theme-tile", onclick: () => pick(theme.id) },
+    // the sample takes its three colours from the theme's own block in the stylesheet
+    h("span", { class: "theme-chips", "data-theme": theme.id, "aria-hidden": "true" }, h("i"), h("i"), h("i")),
+    h("span", null, theme.name)));
+  const paint = () => tiles.forEach((tile, index) => tile.setAttribute("aria-pressed", String(THEMES[index].id === current())));
+
+  function pick(id) {
+    page.dataset.theme = id;
+    paint();
+    ctx.remember({ theme: id });
+  }
+
+  paint();
+  return field("Theme", h("div", { class: "theme-tiles", role: "group", "aria-label": "Theme" }, tiles));
+}
 
 function when(stamp) {
   const match = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(stamp || "");
@@ -94,6 +125,7 @@ export function mount(root, ctx) {
         card("Controller", null,
           h("div", { class: "row between" }, h("div", null, h("b", null, "Read settings again"), h("div", { class: "muted small" }, "Use this if you changed something with button shortcuts on the controller and the app looks out of date.")), button("Reload", reload)))),
       h("div", { class: "grid" },
+        card("Appearance", "How the app looks on this computer. Nothing here is stored on the controller.", themePicker(ctx)),
         card(`Profile ${ctx.slot} options`, null,
           h("div", { class: "field" }, h("div", { class: "label" }, h("span", null, "Report rate")),
             segmented({ value: general.polling_rate_step, options: RATES, onChange: (value) => { general.polling_rate_step = value; save(); } }),
