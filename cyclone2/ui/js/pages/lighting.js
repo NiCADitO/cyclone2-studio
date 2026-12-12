@@ -1,6 +1,6 @@
 // Lighting: four animation slots, each a short list of colour frames.
 
-import { button, card, confirmDialog, h, pageHead, segmented, select, slider, toast, toggle } from "../dom.js";
+import { button, card, confirmDialog, h, keepFocus, pageHead, segmented, select, slider, toast, toggle } from "../dom.js";
 
 // Order the colours are stored in, with the names the official app's layout
 // suggests. Positions have not been confirmed by eye on a real controller.
@@ -39,6 +39,7 @@ export function mount(root, ctx) {
   const save = () => ctx.save("light");
   let held = 0; // keyframe (1-based) the controller is paused on, 0 = playing
   const slotBox = h("div", { class: "stack" });
+  const paintSlot = () => keepFocus(slotBox, drawSlot);
 
   if (light.active_slot >= USABLE_SLOTS) light.active_slot = 0;
   const slot = () => light.slots[light.active_slot];
@@ -55,7 +56,7 @@ export function mount(root, ctx) {
     if (held) previewState.append(button("Play animation", () => preview(0), "sm"));
   }
 
-  function paintSlot() {
+  function drawSlot() {
     const current = slot();
     const count = Math.max(1, Math.min(ctx.meta.light.frames, current.keyframes));
     const rows = [h("div", { class: "fr" }, h("span"), ZONES.map(([, label]) => h("span", { class: "hd" }, label.split(" ")[0])), h("span"))];

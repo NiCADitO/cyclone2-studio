@@ -1,6 +1,6 @@
 // Motion: use the controller's tilt and turn sensors as a stick, keys or mouse.
 
-import { button, card, h, pageHead, segmented, select } from "../dom.js";
+import { button, card, h, keepFocus, pageHead, segmented, select } from "../dom.js";
 import { keyLabel } from "../keys.js";
 import { copyInto, curveEditor, curveView, outputControls, outputView, zoneControls } from "../tuning.js";
 
@@ -28,8 +28,9 @@ const AXES = { yaw: 2, roll: 1, both: 3 };
 export function mount(root, ctx) {
   let which = remembered;
   const body = h("div");
+  const build = () => keepFocus(body, draw);
 
-  function build() {
+  function draw() {
     const motion = ctx.profile.motion[which];
     const other = ctx.profile.motion[which === "aim" ? "tilt" : "aim"];
     const save = () => ctx.saveProfile();

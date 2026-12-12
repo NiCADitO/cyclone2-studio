@@ -1,6 +1,6 @@
 // Buttons: remap any button, turbo, toggle, the Shift layer, and paddle macros.
 
-import { button, card, clear, h, pageHead, segmented, select, slider, toast, toggle } from "../dom.js";
+import { button, card, clear, h, keepFocus, pageHead, segmented, select, slider, toast, toggle } from "../dom.js";
 import { keyLabel, keyOptions } from "../keys.js";
 import { LABELS, createPad } from "../widgets.js";
 
@@ -63,6 +63,9 @@ export function mount(root, ctx) {
   const pad = createPad({ onPick: pick, hide: ["HOME", "M"] });
   const listBox = h("div", { class: "list" });
   const editor = h("div", { class: "stack" });
+  // Both panels are re-drawn after every choice; keyboard focus is put back where it was.
+  const paintLists = () => keepFocus(listBox, drawLists);
+  const paintEditor = () => keepFocus(editor, drawEditor);
 
   function pick(name) {
     if (!itemOf(block(), name)) return;
@@ -73,7 +76,7 @@ export function mount(root, ctx) {
     paintEditor();
   }
 
-  function paintLists() {
+  function drawLists() {
     const changed = new Set();
     clear(listBox);
     for (const [title, names] of GROUPS) {
@@ -189,7 +192,7 @@ export function mount(root, ctx) {
       macro.flags & 4 ? h("div", { class: "field" }, h("div", { class: "label" }, h("span", null, "Pause before each repeat (ms)")), time(macro.loop_ms, 0, (value) => { macro.loop_ms = value; change(); })) : null);
   }
 
-  function paintEditor() {
+  function drawEditor() {
     const name = selected;
     const item = itemOf(block(), name);
     const isPaddle = !!item.macro;

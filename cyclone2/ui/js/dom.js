@@ -26,6 +26,23 @@ export function clear(node) {
   return node;
 }
 
+const FOCUSABLE = "button, select, input, summary, [tabindex]";
+
+/**
+ * Run `rebuild`, which replaces what is inside `container`, then put keyboard
+ * focus back on the control in the same position. Without this, re-drawing a
+ * panel drops focus to the top of the page after every choice.
+ */
+export function keepFocus(container, rebuild) {
+  const stops = () => [...container.querySelectorAll(FOCUSABLE)];
+  const index = stops().indexOf(document.activeElement);
+  rebuild();
+  if (index < 0) return;
+  const again = stops();
+  const target = again[Math.min(index, again.length - 1)];
+  if (target) target.focus();
+}
+
 export function svgIcon(path) {
   return h("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round", html: path });
 }
@@ -79,15 +96,13 @@ export function select({ label, hint, options, value, onChange }) {
 
 export function segmented({ options, value, onChange }) {
   const node = h("div", { class: "seg", role: "radiogroup" });
-  const paint = (current) => {
-    clear(node);
-    for (const opt of options) {
-      node.append(h("button", {
-        type: "button", role: "radio", "aria-checked": String(opt.value === current), class: opt.value === current ? "on" : "",
-        onclick: () => { paint(opt.value); onChange(opt.value); },
-      }, opt.label));
-    }
-  };
+  // The buttons are made once and only re-marked, so focus stays on the one just used.
+  const buttons = options.map((opt) => h("button", { type: "button", role: "radio", onclick: () => { paint(opt.value); onChange(opt.value); } }, opt.label));
+  const paint = (current) => options.forEach((opt, index) => {
+    buttons[index].setAttribute("aria-checked", String(opt.value === current));
+    buttons[index].classList.toggle("on", opt.value === current);
+  });
+  node.append(...buttons);
   paint(value);
   node.set = paint;
   return node;
@@ -107,36 +122,59 @@ export function toast(message, isError = false) {
   setTimeout(() => node.remove(), isError ? 7000 : 3200);
 }
 
+let dialogs = 0;
+
+/**
+ * Show a modal dialog and return the function that closes it. While it is open
+ * Tab stays inside it and Escape cancels; closing returns focus to where it was.
+ */
+function showDialog({ title, content, actions, focus, onCancel }) {
+  const opener = document.activeElement;
+  const titleId = `dialog-title-${++dialogs}`;
+  const box = h("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": titleId },
+    h("h2", { id: titleId }, title), content, h("div", { class: "row" }, actions));
+  const veil = h("div", { class: "veil", onclick: (event) => { if (event.target === veil) onCancel(); } }, box);
+  const onKey = (event) => {
+    if (event.key === "Escape") { event.preventDefault(); onCancel(); return; }
+    if (event.key !== "Tab") return;
+    const stops = [...box.querySelectorAll("button, input, select")].filter((node) => !node.disabled);
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    const leaving = event.shiftKey ? document.activeElement === first : document.activeElement === last;
+    if (leaving || !box.contains(document.activeElement)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+  };
+  document.addEventListener("keydown", onKey, true);
+  document.body.append(veil);
+  focus.focus();
+  return () => {
+    document.removeEventListener("keydown", onKey, true);
+    veil.remove();
+    if (opener && opener.isConnected && typeof opener.focus === "function") opener.focus();
+  };
+}
+
 /** Ask before something that cannot be undone from the page. Resolves true/false. */
 export function confirmDialog({ title, text, ok = "Continue", danger = false }) {
   return new Promise((resolve) => {
-    const close = (answer) => { veil.remove(); document.removeEventListener("keydown", onKey); resolve(answer); };
-    const onKey = (event) => { if (event.key === "Escape") close(false); };
-    const okButton = button(ok, () => close(true), danger ? "danger" : "primary");
-    const veil = h("div", { class: "veil", onclick: (event) => { if (event.target === veil) close(false); } },
-      h("div", { class: "dialog", role: "dialog", "aria-modal": "true" }, h("h2", null, title), h("p", null, text),
-        h("div", { class: "row" }, button("Cancel", () => close(false), "ghost"), okButton)));
-    document.body.append(veil);
-    document.addEventListener("keydown", onKey);
-    okButton.focus();
+    const finish = (answer) => { close(); resolve(answer); };
+    const cancel = button("Cancel", () => finish(false), "ghost");
+    const okButton = button(ok, () => finish(true), danger ? "danger" : "primary");
+    // A destructive question opens on Cancel, so pressing Enter out of habit cannot confirm it.
+    const close = showDialog({ title, content: h("p", null, text), actions: [cancel, okButton], focus: danger ? cancel : okButton, onCancel: () => finish(false) });
   });
 }
 
 /** Ask for a line of text. Resolves the string, or null if cancelled. */
 export function promptDialog({ title, text, value = "", ok = "Save", maxBytes = 0 }) {
   return new Promise((resolve) => {
-    const input = h("input", { type: "text", value });
+    const input = h("input", { type: "text", value, "aria-label": title });
     const fits = () => !maxBytes || new TextEncoder().encode(input.value).length <= maxBytes;
-    const close = (answer) => { veil.remove(); resolve(answer); };
-    const submit = () => { if (fits()) close(input.value.trim()); };
-    input.addEventListener("keydown", (event) => { if (event.key === "Enter") submit(); if (event.key === "Escape") close(null); });
+    const finish = (answer) => { close(); resolve(answer); };
+    const submit = () => { if (fits()) finish(input.value.trim()); };
+    input.addEventListener("keydown", (event) => { if (event.key === "Enter") submit(); });
     input.addEventListener("input", () => { okButton.toggleAttribute("disabled", !fits()); });
     const okButton = button(ok, submit, "primary");
-    const veil = h("div", { class: "veil", onclick: (event) => { if (event.target === veil) close(null); } },
-      h("div", { class: "dialog", role: "dialog", "aria-modal": "true" }, h("h2", null, title), text ? h("p", null, text) : null, input,
-        h("div", { class: "row" }, button("Cancel", () => close(null), "ghost"), okButton)));
-    document.body.append(veil);
-    input.focus();
+    const close = showDialog({ title, content: [text ? h("p", null, text) : null, input], actions: [button("Cancel", () => finish(null), "ghost"), okButton], focus: input, onCancel: () => finish(null) });
     input.select();
   });
 }

@@ -1,7 +1,7 @@
 // Shared editors for analogue inputs: dead zones, response curves, and
 // "what this axis controls" (used by sticks, triggers and motion).
 
-import { button, clear, field, h, segmented, select, slider, toggle } from "./dom.js";
+import { button, clear, field, h, keepFocus, segmented, select, slider, toggle } from "./dom.js";
 import { keyOptions } from "./keys.js";
 
 // ---- response curves ---------------------------------------------------------
@@ -247,7 +247,9 @@ export function outputControls({ output, defaultTarget, meta, outerKey = false, 
     onChange();
   };
 
-  function build() {
+  const build = () => keepFocus(node, draw);
+
+  function draw() {
     const view = outputView(output, defaultTarget);
     clear(node);
     node.append(
