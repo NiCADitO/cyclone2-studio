@@ -74,6 +74,9 @@ h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacin
 .save-state { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 7px; white-space: nowrap; }
 .save-state.error { color: var(--danger); }
 .save-state.saved { color: var(--accent); }
+/* Says what the profile tabs do; dropped first when the window is narrow. */
+.tabs-label { color: var(--muted); font-size: 12.5px; white-space: nowrap; flex: none; cursor: default; }
+@media (max-width: 1050px) { .tabs-label { display: none; } }
 
 .content { flex: 1; overflow-y: auto; padding: 22px 24px 40px; }
 /* Untested firmware or connection: stays under the profile tabs on every page. */
