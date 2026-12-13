@@ -8,14 +8,25 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 
 # Every preference and the values it may take. The first value is the default.
 CHOICES = {
     "sidebar": ("open", "collapsed"),
     # The colours of each theme are in ui/style.css, and the names shown for them in ui/js/pages/settings.js.
-    "theme": ("emerald", "ocean", "ember", "amethyst", "daylight", "contrast"),
+    # "custom" is the user's own: its colours are worked out in themes.py from the three picks below.
+    "theme": ("emerald", "ocean", "ember", "amethyst", "daylight", "contrast", "custom"),
+    "custom_scheme": ("dark", "light"),
 }
+# Preferences that hold a colour, written "#rrggbb". Until one is picked it is "".
+COLOURS = ("custom_tint", "custom_highlight")
+_COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def _colour(value) -> str:
+    """`value` as "#rrggbb" in small letters, or "" if it is not a colour."""
+    return value.lower() if isinstance(value, str) and _COLOUR.fullmatch(value) else ""
 
 
 def default_path() -> str:
@@ -33,18 +44,25 @@ def load(path: str | None = None) -> dict:
         pass
     if not isinstance(stored, dict):
         stored = {}
-    return {name: stored[name] if stored.get(name) in allowed else allowed[0] for name, allowed in CHOICES.items()}
+    found = {name: stored[name] if stored.get(name) in allowed else allowed[0] for name, allowed in CHOICES.items()}
+    found.update({name: _colour(stored.get(name)) for name in COLOURS})
+    return found
 
 
 def save(changes: dict, path: str | None = None) -> dict:
     """Keep `changes` on top of what is stored already, and return every preference.
 
-    ValueError for a preference or value that is not in CHOICES; OSError if the file cannot be written.
+    ValueError for a preference that does not exist or a value it cannot take; OSError if the file cannot be written.
     """
+    changes = dict(changes)
     for name, value in changes.items():
-        if name not in CHOICES:
+        if name in COLOURS:
+            if not _colour(value):
+                raise ValueError(f"'{name}' must be a colour written as #rrggbb.")
+            changes[name] = _colour(value)
+        elif name not in CHOICES:
             raise ValueError("Unknown preference.")
-        if value not in CHOICES[name]:
+        elif value not in CHOICES[name]:
             raise ValueError(f"'{name}' must be one of: {', '.join(CHOICES[name])}.")
     path = path or default_path()
     merged = {**load(path), **changes}

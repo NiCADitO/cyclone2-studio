@@ -18,7 +18,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, defaults, keycodes, prefs
+from . import __version__, defaults, keycodes, prefs, themes
 from . import profile as codec
 from .device import NoReply, WriteNotStored
 from .service import BLOCK_IDS, BackupFailed, NotConnected, Rejected, Service
@@ -178,6 +178,11 @@ class _Handler(BaseHTTPRequestHandler):
                 page = handle.read().replace("{{TOKEN}}", self.token)
             stored = prefs.load()  # put in the page itself, so it is drawn right from the first frame
             page = page.replace("{{SIDEBAR}}", stored["sidebar"]).replace("{{THEME}}", stored["theme"])
+            try:
+                custom = themes.css(themes.from_prefs(stored))
+            except (OSError, KeyError, ValueError):  # a stylesheet that cannot be read as expected costs the custom theme, not the app
+                custom = ""
+            page = page.replace("{{CUSTOM_THEME}}", custom)
             self._send(200, page.encode(), "text/html; charset=utf-8")
             return
         if not path.startswith("/ui/"):
@@ -246,6 +251,12 @@ class _Handler(BaseHTTPRequestHandler):
                 raise Rejected(str(error)) from None
             except OSError as error:
                 self._fail(507, f"The preferences file could not be written ({error.strerror or error}).")
+        elif method == "POST" and route == ["custom-theme"]:  # the colours for three picks; nothing is stored
+            body = self._body()
+            try:
+                self._json({"css": themes.css(themes.custom(body.get("scheme"), body.get("tint"), body.get("highlight")))})
+            except ValueError as error:
+                raise Rejected(str(error)) from None
         elif method == "GET" and route == ["backups"]:
             self._json({"root": service.backup_root, "backups": service.list_backups()})
         elif method == "POST" and route == ["backups"]:

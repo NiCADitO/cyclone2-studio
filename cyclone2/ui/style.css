@@ -7,6 +7,8 @@
 
 /*
  * Themes. Each block below sets every colour the app uses, and the first is the default.
+ * A seventh, "custom", is the user's own: cyclone2/themes.py works its colours out from the
+ * Emerald block (dark) or the Daylight block (light), and the page carries it in a style element.
  * The chosen one is named by data-theme on <html>; the picker on "Backups & settings" also puts
  * data-theme on its small samples, which is why the blocks are not tied to :root.
  * The same names are listed in cyclone2/prefs.py and in ui/js/pages/settings.js, and
@@ -564,5 +566,9 @@ table.plain tr:last-child td { border-bottom: 0; }
 .theme-chips i:nth-child(1) { background: var(--bg); }
 .theme-chips i:nth-child(2) { background: var(--panel-2); }
 .theme-chips i:nth-child(3) { background: var(--accent); }
+/* The three picks of the Custom theme, shown under the tiles while it is the one in use. */
+.theme-custom { display: grid; gap: 14px; }
+.theme-custom[hidden] { display: none; }
+.theme-custom .picks { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 32px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -37,6 +37,9 @@ every pull request.
 - `cyclone2/backup.py` - backup folders
 - `cyclone2/prefs.py` - the app's own choices (menu, theme), kept in a small
   file in your config folder and never on the controller
+- `cyclone2/themes.py` - works out the colours of the Custom theme from its
+  three choices, so that it passes the same readability checks as the
+  built-in themes
 - `cyclone2/service.py` - background thread that owns the controller
 - `cyclone2/server.py` - local web API and interface files (127.0.0.1 only)
 - `cyclone2/app.py`, `cyclone2/window.py` - start-up and the desktop window

@@ -11,12 +11,12 @@ import unittest.mock
 import urllib.error
 import urllib.request
 
-from cyclone2 import prefs
+from cyclone2 import prefs, themes
 from cyclone2.server import TOKEN_HEADER, make_server
 
 from .fake_controller import ServiceCase
 
-DEFAULTS = {"sidebar": "open", "theme": "emerald"}
+DEFAULTS = {"sidebar": "open", "theme": "emerald", "custom_scheme": "dark", "custom_tint": "", "custom_highlight": ""}
 
 
 class PreferencesFile(unittest.TestCase):
@@ -35,17 +35,31 @@ class PreferencesFile(unittest.TestCase):
     def test_one_choice_does_not_undo_another(self):
         prefs.save({"sidebar": "collapsed"}, self.path)
         prefs.save({"theme": "daylight"}, self.path)
-        self.assertEqual(prefs.load(self.path), {"sidebar": "collapsed", "theme": "daylight"})
+        self.assertEqual(prefs.load(self.path), {**DEFAULTS, "sidebar": "collapsed", "theme": "daylight"})
+
+    def test_the_picks_of_the_custom_theme_are_read_back(self):
+        picks = {"theme": "custom", "custom_scheme": "light", "custom_tint": "#ffe9c2", "custom_highlight": "#00796b"}
+        self.assertEqual(prefs.save(picks, self.path), {**DEFAULTS, **picks})
+        self.assertEqual(prefs.load(self.path), {**DEFAULTS, **picks})
+
+    def test_a_colour_is_kept_in_small_letters(self):
+        self.assertEqual(prefs.save({"custom_tint": "#FFE9C2"}, self.path)["custom_tint"], "#ffe9c2")
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["custom_tint"], "#ffe9c2")
 
     def test_unknown_names_and_values_are_refused_and_nothing_is_written(self):
-        for bad in ({"sidebar": "sideways"}, {"sidebar": 1}, {"sidebar": ["open"]}, {"colour": "red"}, {"theme": "neon"}, {"theme": None}):
+        for bad in ({"sidebar": "sideways"}, {"sidebar": 1}, {"sidebar": ["open"]}, {"colour": "red"}, {"theme": "neon"}, {"theme": None},
+                    {"custom_scheme": "dim"}, {"custom_tint": "red"}, {"custom_tint": ""}, {"custom_tint": "#fff"}, {"custom_highlight": 255},
+                    {"custom_highlight": "#12345g"}, {"custom_highlight": "#ffffff; }"}, {"custom_highlight": None}, {"custom_highlight": ["#ffffff"]}):
             with self.assertRaises(ValueError):
                 prefs.save(bad, self.path)
         self.assertFalse(os.path.exists(self.path))
 
     def test_a_damaged_or_hand_edited_file_reads_as_defaults(self):
         os.makedirs(os.path.dirname(self.path))
-        for text in ("", "not json", "[1, 2]", '{"sidebar": "sideways"}', '{"sidebar": null, "other": 5}', '{"theme": "neon"}', '{"theme": ["ocean"]}'):
+        for text in ("", "not json", "[1, 2]", '{"sidebar": "sideways"}', '{"sidebar": null, "other": 5}', '{"theme": "neon"}', '{"theme": ["ocean"]}',
+                     '{"custom_scheme": "dim"}', '{"custom_tint": "red", "custom_highlight": 7}', '{"custom_tint": "#fff", "custom_highlight": ["#ffffff"]}',
+                     '{"custom_highlight": "#ffffff; } body { display: none"}'):
             with open(self.path, "w", encoding="utf-8") as handle:
                 handle.write(text)
             self.assertEqual(prefs.load(self.path), DEFAULTS, text)
@@ -104,7 +118,7 @@ class PreferencesOverTheApi(ServiceCase):
 
     def test_a_chosen_theme_is_used_by_the_next_page_and_the_menu_is_left_alone(self):
         self.put({"sidebar": "collapsed"})
-        self.assertEqual(self.put({"theme": "daylight"}), (200, {"sidebar": "collapsed", "theme": "daylight"}))
+        self.assertEqual(self.put({"theme": "daylight"}), (200, {**DEFAULTS, "sidebar": "collapsed", "theme": "daylight"}))
         page = self.page()
         self.assertIn('data-theme="daylight"', page)
         self.assertIn('data-sidebar="collapsed"', page)
@@ -129,8 +143,69 @@ class PreferencesOverTheApi(ServiceCase):
         sent = len(self.channel.sent)
         self.put({"sidebar": "collapsed"})
         self.put({"theme": "ocean"})
+        self.put({"theme": "custom", "custom_scheme": "light", "custom_tint": "#ffe9c2", "custom_highlight": "#00796b"})
+        self.colours({"scheme": "dark", "tint": "#2a1a5e", "highlight": "#ffc83d"})
         self.page()
         self.assertEqual(len(self.channel.sent), sent)
+
+    # ---- the custom theme ----
+
+    def colours(self, picks, token: bool = True):
+        """Ask for the colours of a custom theme: (status, the block of styles or None)."""
+        headers = {"Content-Type": "application/json", **({TOKEN_HEADER: self.token} if token else {})}
+        request = urllib.request.Request(self.url + "api/custom-theme", data=json.dumps(picks).encode(), headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request) as reply:
+                return reply.status, json.loads(reply.read())["css"]
+        except urllib.error.HTTPError as error:
+            return error.code, None
+
+    def custom_block(self, page: str) -> str:
+        return re.search(r'<style id="custom-theme">\n(.*?)\n</style>', page, re.S).group(1)
+
+    def test_the_page_carries_the_custom_theme_even_when_another_is_in_use(self):
+        # so that its tile can show a sample, and choosing it needs no second look-up
+        page = self.page()
+        self.assertIn('data-theme="emerald"', page)
+        self.assertEqual(self.custom_block(page), themes.css(themes.from_prefs({})))
+        self.assertLess(page.index('href="/ui/style.css"'), page.index('<style id="custom-theme">'))  # later in the page, so it is the one that counts
+
+    def test_the_picks_of_a_custom_theme_are_used_by_the_next_page(self):
+        picks = {"theme": "custom", "custom_scheme": "light", "custom_tint": "#ffe9c2", "custom_highlight": "#00796b"}
+        self.assertEqual(self.put(picks), (200, {**DEFAULTS, **picks}))
+        page = self.page()
+        self.assertIn('<html lang="en" data-theme="custom">', page)
+        self.assertEqual(self.custom_block(page), themes.css(themes.custom("light", "#ffe9c2", "#00796b")))
+        self.assertIn("color-scheme: light;", self.custom_block(page))
+        self.assertNotIn("{{", page)
+
+    def test_asking_for_the_colours_of_a_custom_theme_stores_nothing(self):
+        status, block = self.colours({"scheme": "dark", "tint": "#2a1a5e", "highlight": "#ffc83d"})
+        self.assertEqual((status, block), (200, themes.css(themes.custom("dark", "#2a1a5e", "#ffc83d"))))
+        self.assertFalse(os.path.exists(os.path.join(self.config_home, "cyclone2-studio", "preferences.json")))
+        self.assertEqual(self.custom_block(self.page()), themes.css(themes.from_prefs({})))
+
+    def test_picks_that_are_not_colours_are_refused(self):
+        for bad in ({}, {"scheme": "dim", "tint": "#000000", "highlight": "#ffffff"}, {"scheme": "dark", "tint": "red", "highlight": "#ffffff"},
+                    {"scheme": "dark", "tint": "#000000"}, {"scheme": "dark", "tint": "#000000", "highlight": 5},
+                    {"scheme": ["dark"], "tint": "#000000", "highlight": "#ffffff"}, {"scheme": {"dark": 1}, "tint": ["#000000"], "highlight": {}},
+                    {"scheme": "dark", "tint": "#000000", "highlight": "#ffffff; } body { display: none"}):
+            self.assertEqual(self.colours(bad), (400, None), bad)
+        self.assertEqual(self.put({"custom_tint": "</style><script>"})[0], 400)
+        self.assertEqual(self.put({"custom_highlight": "red"})[0], 400)
+        self.assertNotIn("<script>", self.custom_block(self.page()))
+
+    def test_the_colours_need_the_token_too(self):
+        self.assertEqual(self.colours({"scheme": "dark", "tint": "#2a1a5e", "highlight": "#ffc83d"}, token=False)[0], 403)
+
+    def test_a_hand_edited_file_cannot_put_anything_but_colours_in_the_page(self):
+        folder = os.path.join(self.config_home, "cyclone2-studio")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "preferences.json"), "w", encoding="utf-8") as handle:
+            json.dump({"theme": "custom", "custom_tint": "</style><script>alert(1)</script>", "custom_highlight": "#ffffff; } * { display: none"}, handle)
+        page = self.page()
+        self.assertIn('data-theme="custom"', page)
+        self.assertEqual(self.custom_block(page), themes.css(themes.from_prefs({})))
 
 
 if __name__ == "__main__":

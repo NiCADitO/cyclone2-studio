@@ -6,6 +6,8 @@ const RATES = [{ value: 0, label: "250 Hz" }, { value: 1, label: "500 Hz" }, { v
 
 // The looks the app can take. Their colours are in style.css, one block per id, and the ids the
 // app will store are in cyclone2/prefs.py; tests/test_themes.py keeps the three in step.
+// "custom" has no block there: cyclone2/themes.py works its colours out from three picks, and
+// the page keeps them in the style element named below.
 const THEMES = [
   { id: "emerald", name: "Emerald" },
   { id: "ocean", name: "Ocean" },
@@ -13,26 +15,123 @@ const THEMES = [
   { id: "amethyst", name: "Amethyst" },
   { id: "daylight", name: "Daylight" },
   { id: "contrast", name: "High contrast" },
+  { id: "custom", name: "Custom" },
 ];
+const STORE_AFTER_MS = 400; // a colour is stored once it has stopped changing for this long
+// The three picks of the Custom theme: read once from what is stored, then kept here while the app is open.
+const picks = { scheme: "dark", tint: "", highlight: "" }; // "" until a colour has been picked
+let picksRead = null;
 
-/** One tile per theme. Picking one changes the whole app at once and keeps the choice for next time. */
+/** A colour swatch that opens the system's colour picker. `changed(colour, done)`: done is true once the picker has settled. */
+function colourPick(label, changed) {
+  const input = h("input", { type: "color", "aria-label": label });
+  const swatch = h("span", { class: "swatch", title: label }, input);
+  input.addEventListener("input", () => { swatch.style.background = input.value; changed(input.value, false); });
+  input.addEventListener("change", () => changed(input.value, true));
+  return { node: field(label, swatch), set(colour) { input.value = colour; swatch.style.background = colour; } };
+}
+
+/**
+ * One tile per theme. Picking one changes the whole app at once and keeps the choice for next time.
+ * Under the tiles, while Custom is the one in use: its three picks.
+ */
 function themePicker(ctx) {
   const page = document.documentElement;
+  const sheet = document.getElementById("custom-theme");
   const current = () => (THEMES.some((theme) => theme.id === page.dataset.theme) ? page.dataset.theme : THEMES[0].id);
+  let asked = 0;
+  let storing = null;
+
+  const scheme = segmented({ value: picks.scheme, options: [{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }], onChange: (value) => change({ scheme: value }, true) });
+  scheme.setAttribute("aria-label", "Background");
+  const tint = colourPick("Background tint", (colour, done) => change({ tint: colour }, done));
+  const highlight = colourPick("Highlight", (colour, done) => change({ highlight: colour }, done));
+  const note = h("p", { class: "muted small" });
+  const editor = h("div", { class: "theme-custom", hidden: true },
+    h("hr", { class: "divider" }),
+    h("h3", null, "Custom theme"),
+    h("div", { class: "picks" }, field("Background", scheme), tint.node, highlight.node),
+    note);
+
+  function show() {
+    scheme.set(picks.scheme);
+    if (picks.tint) tint.set(picks.tint);
+    if (picks.highlight) highlight.set(picks.highlight);
+    note.textContent = `The app keeps the background very ${picks.scheme} and adjusts the highlight when it has to, so text stays readable.`;
+    editor.hidden = current() !== "custom";
+  }
+
+  /** Put the colours for the picks in use. The newest picks win, whichever answer comes back first. */
+  async function draw() {
+    const mine = ++asked;
+    const made = await ctx.api.customTheme(picks);
+    if (mine === asked) sheet.textContent = made.css;
+  }
+
+  function store() {
+    clearTimeout(storing);
+    storing = null;
+    ctx.remember({ custom_scheme: picks.scheme, custom_tint: picks.tint, custom_highlight: picks.highlight });
+  }
+
+  /** One of the picks was changed. While a colour is still being dragged about, it is drawn at once and stored when it settles. */
+  function change(part, done) {
+    Object.assign(picks, part);
+    show();
+    draw().catch((error) => toast(error.message, true));
+    clearTimeout(storing);
+    if (done) store();
+    else storing = setTimeout(store, STORE_AFTER_MS);
+  }
+
+  /** A pick that is still missing is taken from the look in use. True if there was one. */
+  function fillIn() {
+    if (picks.tint && picks.highlight) return false;
+    const now = getComputedStyle(page);
+    if (!picks.tint) picks.tint = now.getPropertyValue("--bg").trim();
+    if (!picks.highlight) picks.highlight = now.getPropertyValue("--accent").trim();
+    return true;
+  }
+
+  // What was picked before. Until it has arrived, the Custom tile waits, so it cannot start over from nothing.
+  picksRead = picksRead || ctx.api.prefs().then((stored) => {
+    Object.assign(picks, { scheme: stored.custom_scheme, tint: stored.custom_tint, highlight: stored.custom_highlight });
+  }).catch(() => { picksRead = null; });
+  const ready = picksRead.then(() => {
+    if (current() === "custom") fillIn();
+    show();
+  });
   const tiles = THEMES.map((theme) => h("button", { type: "button", class: "theme-tile", onclick: () => pick(theme.id) },
     // the sample takes its three colours from the theme's own block in the stylesheet
     h("span", { class: "theme-chips", "data-theme": theme.id, "aria-hidden": "true" }, h("i"), h("i"), h("i")),
     h("span", null, theme.name)));
   const paint = () => tiles.forEach((tile, index) => tile.setAttribute("aria-pressed", String(THEMES[index].id === current())));
 
-  function pick(id) {
+  async function pick(id) {
+    if (id === "custom" && current() !== "custom") {
+      await ready;
+      const first = !picks.tint && !picks.highlight;
+      if (fillIn()) {
+        // The first time, the custom theme starts from the look in use, ready to be changed.
+        if (first) picks.scheme = getComputedStyle(page).colorScheme === "light" ? "light" : "dark";
+        try {
+          await draw();
+        } catch (error) {
+          toast(error.message, true);
+          return;
+        }
+        store();
+      }
+    }
     page.dataset.theme = id;
     paint();
+    show();
     ctx.remember({ theme: id });
   }
 
   paint();
-  return field("Theme", h("div", { class: "theme-tiles", role: "group", "aria-label": "Theme" }, tiles));
+  show();
+  return h("div", { class: "stack" }, field("Theme", h("div", { class: "theme-tiles", role: "group", "aria-label": "Theme" }, tiles)), editor);
 }
 
 function when(stamp) {
