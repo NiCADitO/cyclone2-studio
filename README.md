@@ -64,13 +64,19 @@ and a whole profile can be reset at once.
 
 ![The Sticks page: a live view of the stick, with sliders for its dead zones and output range](docs/screenshots/sticks.png)
 
-## Themes
+## Themes and menu
 
 Six looks for the app itself, including a light one and a high-contrast
-one. Choose one under **Backups & settings**. The choice is kept on this
-computer, not on the controller.
+one. Choose one under **Backups & settings**.
 
 ![The same page in the six themes: Emerald, Ocean, Ember, Amethyst, Daylight and High contrast](docs/screenshots/themes.png)
+
+The **☰** button at the top of the menu collapses it to icons, which
+leaves more room for the page. Point at an icon to see its name.
+
+![The Lighting page twice: with the menu expanded, showing an icon and a name for each page, and with the menu collapsed to a narrow strip of icons](docs/screenshots/menu.png)
+
+Both choices are kept on this computer, not on the controller.
 
 ## Backups and safety
 
