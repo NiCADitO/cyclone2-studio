@@ -66,10 +66,17 @@ and a whole profile can be reset at once.
 
 ## Themes and menu
 
-Six looks for the app itself, including a light one and a high-contrast
-one. Choose one under **Backups & settings**.
+Six ready-made looks for the app itself, including a light one and a
+high-contrast one. Choose one under **Backups & settings**.
 
 ![The same page in the six themes: Emerald, Ocean, Ember, Amethyst, Daylight and High contrast](docs/screenshots/themes.png)
+
+Or choose **Custom** and make your own: dark or light, a colour to tint
+the background, and a highlight colour. The app works out every other
+colour from those, and adjusts the highlight when it has to, so text
+stays readable.
+
+![The Custom theme's three choices, shown in two custom themes: a dark one with a purple tint and gold highlight, and a light one with a cream tint and teal highlight](docs/screenshots/custom-theme.png)
 
 The **☰** button at the top of the menu collapses it to icons, which
 leaves more room for the page. Point at an icon to see its name.
