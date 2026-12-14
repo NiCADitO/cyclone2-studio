@@ -1,0 +1,9 @@
+# Opens a pull request when one of the steps in .github/workflows gets a new
+# version. Those steps are the only thing this project uses that has version
+# numbers to keep up with: the app itself needs no downloaded packages.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

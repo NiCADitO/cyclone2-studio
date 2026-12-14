@@ -15,10 +15,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.10", "3.12"]  # the oldest version the installer accepts, and a current one
+        python: ["3.10", "3.12", "3.14"]  # the oldest the installer accepts, the one on Linux Mint 22, and a newer one
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - name: Run the tests (they use a simulated controller, no hardware)
@@ -28,7 +28,7 @@ jobs:
     name: Syntax of the installer and the interface
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Installer
         run: bash -n install.sh
       - name: JavaScript
@@ -38,3 +38,6 @@ jobs:
             cp "$file" /tmp/check.mjs
             node --check /tmp/check.mjs || { echo "syntax error in $file"; exit 1; }
           done
+          node --check tools/measure.js
+      - name: Developer tools
+        run: python3 -m py_compile tools/*.py

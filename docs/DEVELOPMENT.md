@@ -48,6 +48,8 @@ every pull request.
 - `docs/screenshots/` - the pictures in the README
 - `udev/` - the access rule
 - `tests/` - automated tests, run against a simulated controller
+- `tools/` - take a picture of any page on the simulated controller, measure
+  it, and retake the README pictures
 - `install.sh` - installer, updater and uninstaller
 
 ## The controller
@@ -78,8 +80,37 @@ Backups are kept in
 bytes of every block (`*.bin`, what a restore uses), a readable copy
 (`*.json`) and a `manifest.json`.
 
+## Seeing and measuring a page
+
+`tools/shoot.py` takes a picture of any page as the app's window draws it,
+on the simulated controller:
+
+```bash
+python3 tools/shoot.py sticks.png --page sticks --theme ocean --measure
+```
+
+`--measure` also prints what `tools/measure.js` finds on the page: text
+that is too small or too faint, controls that overlap or are too small to
+hit, and anything cut off or sticking out of its card. `--help` lists the
+other options: buttons held down, the menu collapsed, no controller
+connected, and JavaScript to click through to a state first.
+
+The tool cannot reach a real controller, and it keeps its backups and
+choices in a temporary folder that it deletes. It needs the window
+libraries and a desktop session, so it is not part of the checks that run
+on a pull request.
+
 ## Pictures in the README
 
 The pictures in `docs/screenshots/` show the app on the simulated
-controller, in a 1240 x 800 window, so no real serial number or folder
-name appears in them. Retake them when a change makes them out of date.
+controller, so no real serial number or folder name appears in them.
+Retake them when a change makes them out of date:
+
+```bash
+python3 tools/readme_pictures.py
+```
+
+This also needs Pillow (the `python3-pil` package). On the same computer
+it gives the same files byte for byte every time, so `git status` then
+shows which pictures a change really altered. Look at each of those before
+committing it.
