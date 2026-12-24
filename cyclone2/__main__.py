@@ -125,7 +125,7 @@ def cmd_monitor(args) -> int:
                 continue
             # "physical" = what is really pressed, before remapping and dead zones
             inputs = state["physical"]
-            pressed = [name for name, down in inputs["buttons"].items() if down]
+            pressed = ["SHARE" if name == "CAPTURE" else name for name, down in inputs["buttons"].items() if down]  # as the manual calls it
             pressed += ["DPAD_" + name.upper() for name, down in inputs["dpad"].items() if down]
             line = (
                 f"LS{inputs['left_stick']} RS{inputs['right_stick']} "

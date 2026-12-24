@@ -79,13 +79,6 @@ Four small things GameSir Connect has. The pictures are in
 
 A line goes away when its fix is merged.
 
-- After a failed backup, the next change is saved without one.
-- A few actions can lose a setting, such as choosing another option for a
-  paddle that has a macro.
-- The install command fails on a fresh Ubuntu desktop, which has no `curl`.
-- The README is a little over 1,000 words.
-- The Overview page is 75 pixels too tall for the window it opens in.
-- On Ubuntu and Fedora's newer window system (Wayland), the window can get
-  narrower than 1060 pixels.
-- The terminal tool still says CAPTURE for Share.
+- A light preset replaces frames made by hand, and only a backup brings them
+  back.
 - Nobody has tried the app on Ubuntu, Fedora or SteamOS yet.
