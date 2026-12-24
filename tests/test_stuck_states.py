@@ -36,6 +36,32 @@ class BackupsCannotBeSaved(ServiceCase):
         self.assertEqual(self.channel.writes_sent(), [])  # nothing was changed without a backup
         self.assertTrue(self.service.status()["connected"])  # and the controller was not dropped
 
+    def test_every_change_is_refused_until_a_backup_works(self):
+        """The second try used to be saved with no backup of what was there before."""
+        before = bytes(self.channel.blocks[1])
+        shutil.rmtree(os.path.join(self.backup_root, INFO.serial))
+        settings = self.service.get_block(1)
+        settings["name"] = "Changed"
+        with mock.patch.object(backup, "save", side_effect=OSError(28, "No space left on device")):
+            for _ in range(3):
+                with self.assertRaises(BackupFailed):
+                    self.service.put_block(1, settings)
+        self.assertEqual(self.channel.writes_sent(), [])
+
+        self.service.put_block(1, settings)  # there is room again
+        self.assertEqual(self.service.get_block(1)["name"], "Changed")
+        kept = backup.list_all(self.backup_root, INFO.serial)
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(backup.load(kept[0]["folder"])[1], before)  # and what was there before can be put back
+
+    def test_a_failed_backup_leaves_nothing_behind(self):
+        """Every refused change tries again, so half-made backups would pile up on a disk that is already full."""
+        saved = sorted(os.listdir(os.path.join(self.backup_root, INFO.serial)))
+        with mock.patch.object(backup.json, "dump", side_effect=OSError(28, "No space left on device")):
+            with self.assertRaises(BackupFailed):
+                self.service.make_backup("mine")
+        self.assertEqual(sorted(os.listdir(os.path.join(self.backup_root, INFO.serial))), saved)
+
 
 class BackupsFolderUnusable(unittest.TestCase):
     def test_the_app_says_so_instead_of_searching_forever(self):
