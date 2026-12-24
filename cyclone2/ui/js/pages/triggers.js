@@ -26,7 +26,8 @@ const HAIR_HINTS = {
 
 function hairView(hair) {
   const on = (hair.status & 0x80) !== 0;
-  return { mode: on ? ((hair.status & 2) ? 2 : 1) : 0, start: on ? hair.start : 10, end: on ? hair.end : 90 };
+  const usable = hair.start >= 1 && hair.start < hair.end && hair.end <= 100; // the range stays stored while it is off
+  return { mode: on ? ((hair.status & 2) ? 2 : 1) : 0, start: on || usable ? hair.start : 10, end: on || usable ? hair.end : 90 };
 }
 
 export function mount(root, ctx) {
