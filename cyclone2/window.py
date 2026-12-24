@@ -57,8 +57,6 @@ class _App(Gtk.Application):
     def _build_window(self):
         window = Gtk.ApplicationWindow(application=self, title=TITLE)
         window.set_default_size(1240, 820)
-        # Below 1050 px the pages fall back to one column, and the Buttons page has no room for its tiles beside the picture.
-        window.set_size_request(1060, 600)
         window.set_wmclass("cyclone2-studio", "cyclone2-studio")
         if os.path.exists(ICON):
             try:
@@ -68,6 +66,9 @@ class _App(Gtk.Application):
 
         debug = bool(os.environ.get("CYCLONE2_DEBUG"))
         view = WebKit2.WebView()
+        # Below 1050 px the pages fall back to one column, and the Buttons page has no room for its tiles beside the picture.
+        # Set on the page, not on the window: on Wayland the window's size includes its title bar and shadow.
+        view.set_size_request(1060, 600)
         settings = view.get_settings()
         settings.set_enable_developer_extras(debug)
         settings.set_enable_back_forward_navigation_gestures(False)

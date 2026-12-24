@@ -68,8 +68,10 @@ export function mount(root, ctx) {
   const batteryText = (now) => (now.battery === null || now.battery === undefined ? "—" : `${now.battery}%${now.charging ? " (charging)" : ""}`);
   const battery = h("dd", null, batteryText(status));
 
+  const head = pageHead("Overview", "Press buttons and move the sticks to check everything responds. Nothing on this page changes any setting.");
+  head.classList.add("overview");
   root.append(
-    pageHead("Overview", "Press buttons and move the sticks to check everything responds. Nothing on this page changes any setting."),
+    head,
     h("div", { class: "grid overview-cols" },
       h("div", { class: "grid" },
         h("section", { class: "card" },
