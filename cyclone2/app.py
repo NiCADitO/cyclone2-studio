@@ -31,7 +31,8 @@ def _start(port: int, verbose: bool):
     service = Service()
     server, url = make_server(service, port, quiet=not verbose)
     service.start()
-    threading.Thread(target=server.serve_forever, name="cyclone2-http", daemon=True).start()
+    # a short interval, because stopping waits for it, and until then a new start finds the old copy still there
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, name="cyclone2-http", daemon=True).start()
 
     def stop() -> None:
         server.shutdown()
@@ -114,6 +115,8 @@ def main(argv=None) -> int:
         done = threading.Event()
         signal.signal(signal.SIGINT, lambda *_: done.set())
         signal.signal(signal.SIGTERM, lambda *_: done.set())
+        if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:  # ignored when started with nohup
+            signal.signal(signal.SIGHUP, lambda *_: done.set())  # the terminal it was started from was closed
         if args.browser:
             descriptor = os.open(address_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(descriptor, "w", encoding="utf-8") as handle:

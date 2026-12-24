@@ -103,16 +103,24 @@ class _Handler(BaseHTTPRequestHandler):
         offered = self.headers.get(TOKEN_HEADER) or (query.get("token") or [""])[0]
         return secrets.compare_digest(offered, self.token)
 
-    def _body(self) -> dict:
+    def _take_body(self) -> None:
+        """Read what came with the request, used or not: anything left behind would be taken for the next request."""
+        self._sent, self._bad_body = b"", ""
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            raise Rejected("Request has no valid length.") from None
-        if length > MAX_BODY:
-            raise Rejected("Request too large.")
-        raw = self.rfile.read(length) if length else b"{}"
+            length = -1
+        if 0 <= length <= MAX_BODY:
+            self._sent = self.rfile.read(length)
+            return
+        self._bad_body = "Request too large." if length > 0 else "Request has no valid length."
+        self.close_connection = True
+
+    def _body(self) -> dict:
+        if self._bad_body:
+            raise Rejected(self._bad_body)
         try:
-            data = json.loads(raw or b"{}")
+            data = json.loads(self._sent or b"{}")
         except ValueError:
             raise Rejected("Request is not valid JSON.") from None
         if not isinstance(data, dict):
@@ -128,6 +136,7 @@ class _Handler(BaseHTTPRequestHandler):
         return int(value)
 
     def _dispatch(self, method: str) -> None:
+        self._take_body()
         parts = urlsplit(self.path)
         query = parse_qs(parts.query)
         path = parts.path
@@ -153,7 +162,7 @@ class _Handler(BaseHTTPRequestHandler):
         except BackupFailed as error:
             self._fail(507, str(error))
         except WriteNotStored as error:
-            self._fail(502, f"The controller did not keep the change. Nothing else was altered. ({error})")
+            self._fail(502, f"The controller did not keep the change. The page shows what it holds now. ({error})")
         except (NoReply, TimeoutError, concurrent.futures.TimeoutError) as error:  # the last differs before Python 3.11
             self._fail(504, f"The controller did not answer in time. ({error})")
         except (BrokenPipeError, ConnectionResetError):
@@ -223,7 +232,9 @@ class _Handler(BaseHTTPRequestHandler):
         elif head == "block" and len(route) == 2 and method == "GET":
             self._json(service.get_block(self._block(route[1])))
         elif head == "block" and len(route) == 2 and method == "PUT":
-            self._json(service.put_block(self._block(route[1]), self._body()))
+            settings = self._body()
+            base = settings.pop("base", None)  # the copy the settings were edited from
+            self._json(service.put_block(self._block(route[1]), settings, base))
         elif head == "block" and len(route) == 3 and route[2] == "reset" and method == "POST":
             self._json(service.reset_block(self._block(route[1]), str(self._body().get("part") or "")))
         elif method == "POST" and route == ["active"]:

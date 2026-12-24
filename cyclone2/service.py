@@ -106,6 +106,15 @@ def dongle_without_controller() -> bool:
     return False
 
 
+def only_edits(edited, base, now):
+    """`now` with only the edits made to it: whatever is the same in `edited` as in `base` was not touched."""
+    if isinstance(edited, dict) and isinstance(base, dict) and isinstance(now, dict):
+        return {key: only_edits(edited[key], base[key], now[key]) if key in edited and key in base else now[key] for key in now}
+    if isinstance(edited, list) and isinstance(base, list) and isinstance(now, list) and len(edited) == len(base) == len(now):
+        return [only_edits(*three) for three in zip(edited, base, now)]
+    return now if edited == base else edited
+
+
 class Service:
     def __init__(self, backup_root: str | None = None):
         self.backup_root = backup_root or backup.default_root()
@@ -136,7 +145,7 @@ class Service:
 
     def stop(self) -> None:
         self._stop.set()
-        self._thread.join(timeout=3)
+        self._thread.join(timeout=15)  # what is being written is finished first: a full restore takes some seconds by dongle
 
     # ---- called from other threads -----------------------------------------
 
@@ -167,8 +176,9 @@ class Service:
     def get_block(self, block: int) -> dict:
         return self._request(lambda: self._do_get_block(block))
 
-    def put_block(self, block: int, settings: dict) -> dict:
-        return self._request(lambda: self._do_put_block(block, settings))
+    def put_block(self, block: int, settings: dict, base: dict | None = None) -> dict:
+        """Store settings. With `base`, the copy they were edited from, only what was edited is changed."""
+        return self._request(lambda: self._do_put_block(block, settings, base))
 
     def reset_block(self, block: int, part: str = "") -> dict:
         """Factory settings for a block, or with part="buttons" only for its button assignments."""
@@ -456,16 +466,24 @@ class Service:
             raise
         self._raw[block] = new
 
-    def _do_put_block(self, block: int, settings: dict) -> dict:
+    def _write_and_tell(self, block: int, new: bytes, by: str) -> None:
+        before = self._raw[block]
+        try:
+            self._write(block, new)
+        finally:  # also when it was refused part way: every page then shows what the controller holds now
+            if self._raw.get(block, before) != before:
+                self._blocks_changed([block], by=by)
+
+    def _do_put_block(self, block: int, settings: dict, base: dict | None = None) -> dict:
         self._need_pad()
         try:
+            if base is not None:
+                settings = only_edits(settings, base, backup.decode_block(block, self._raw[block]))
             validate.check_block(block, settings)
             new = backup.encode_block(block, settings)
         except (KeyError, TypeError, ValueError, IndexError, AttributeError) as error:
             raise Rejected(f"Those settings are not valid: {error}") from error
-        if new != self._raw[block]:
-            self._write(block, new)
-            self._blocks_changed([block], by="app")
+        self._write_and_tell(block, new, by="app")
         return backup.decode_block(block, self._raw[block])
 
     def _do_reset_block(self, block: int, part: str = "") -> dict:
@@ -483,8 +501,7 @@ class Service:
             if part == "buttons":
                 what = "the buttons of " + ("the Shift layer" if block == protocol.SHIFT_BLOCK else f"profile {block}")
             self._backup_if_new(f"Automatic: before resetting {what}")
-            self._write(block, new)
-            self._blocks_changed([block], by="reset")
+            self._write_and_tell(block, new, by="reset")
         return backup.decode_block(block, self._raw[block])
 
     def _do_set_active(self, slot: int) -> int:

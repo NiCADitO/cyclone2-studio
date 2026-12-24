@@ -46,47 +46,101 @@ const el = {};
 
 // ---- saving ----------------------------------------------------------------
 
-const saver = { timers: {}, busy: {}, dirty: {}, lastOwn: {} };
+// busy: the save that is running, so that others can wait for it. base: each block as the service last
+// gave it, so that the service can tell what was edited here from what has changed elsewhere since.
+const saver = { timers: {}, busy: {}, dirty: {}, failed: {}, base: {} };
 
-function setSaveState(kind, text) {
+function setSaveState(kind) {
   if (!el.save) return;
-  const messages = { idle: "", saving: "Saving…", saved: "Saved to controller", error: text || "Not saved" };
+  const messages = { idle: "", saving: "Saving…", saved: "Saved to controller", error: "Not saved" };
   el.save.className = `save-state ${kind}`;
   el.save.textContent = messages[kind];
+}
+
+/** One message for all blocks: "Saved" only when nothing is waiting, being sent, or refused. */
+function showSaveState() {
+  const any = (marks) => Object.values(marks).some(Boolean);
+  setSaveState(any(saver.busy) || any(saver.dirty) ? "saving" : any(saver.failed) ? "error" : "saved");
 }
 
 /** Send a block's settings to the controller shortly after the last edit. */
 function save(blockId) {
   saver.dirty[blockId] = true;
-  setSaveState("saving");
+  showSaveState();
   clearTimeout(saver.timers[blockId]);
   saver.timers[blockId] = setTimeout(() => flush(blockId), 300);
 }
 
-async function flush(blockId) {
-  if (saver.busy[blockId]) return; // the running flush picks up the newer edit
-  saver.busy[blockId] = true;
+/** Send a block's waiting edit now. The answer is a promise that ends when everything is stored, or refused. */
+function flush(blockId) {
+  clearTimeout(saver.timers[blockId]);
+  if (saver.busy[blockId]) return saver.busy[blockId]; // the running one picks up the newer edit
+  if (!saver.dirty[blockId]) return Promise.resolve();
+  saver.busy[blockId] = send(blockId).finally(() => { saver.busy[blockId] = null; showSaveState(); });
+  return saver.busy[blockId];
+}
+
+async function send(blockId) {
   try {
-    while (saver.dirty[blockId]) {
+    let elsewhere = false;
+    while (saver.dirty[blockId] && app.blocks[blockId]) {
       saver.dirty[blockId] = false;
-      await api.putBlock(blockId, app.blocks[blockId]);
-      saver.lastOwn[blockId] = Date.now();
+      const sent = JSON.stringify(app.blocks[blockId]);
+      const stored = await api.putBlock(blockId, app.blocks[blockId], JSON.parse(saver.base[blockId]));
+      if (!app.blocks[blockId]) return; // the connection went away meanwhile
+      elsewhere = !holds(JSON.parse(sent), stored);
+      // Edited again while this was on its way? Then the next one starts from what was sent, or it would undo changes made elsewhere.
+      saver.base[blockId] = saver.dirty[blockId] ? sent : JSON.stringify(stored);
+      if (elsewhere && !saver.dirty[blockId]) app.blocks[blockId] = stored;
     }
-    setSaveState("saved");
+    saver.failed[blockId] = false;
+    if (elsewhere) remount();
   } catch (error) {
-    saver.dirty[blockId] = false;
-    setSaveState("error", "Not saved");
+    saver.failed[blockId] = true;
     toast(error.message, true);
     await reloadBlocks([blockId]).catch(() => {});
+    saver.dirty[blockId] = false; // an edit made while this went wrong was made to a copy that is gone now
     remount();
-  } finally {
-    saver.busy[blockId] = false;
   }
+}
+
+/** No edit made here is waiting or on its way. */
+const settled = (blockId) => !saver.dirty[blockId] && !saver.busy[blockId];
+
+/** Everything still waiting is sent now. Whatever replaces settings waits for this, so that a late save cannot undo it. */
+function saveNow() {
+  return Promise.all(BLOCK_IDS.map(flush));
+}
+window.cyclone2SaveNow = saveNow; // window.py calls this before it closes the window
+
+/** The connection is gone: forget what was waiting to be saved, and say so if there was anything. */
+function dropUnsaved() {
+  const waiting = BLOCK_IDS.filter((id) => saver.dirty[id]);
+  for (const id of waiting) { clearTimeout(saver.timers[id]); saver.dirty[id] = false; }
+  if (waiting.length) toast("Your last change was not saved: the connection to the controller was lost.", true);
+}
+
+const afterSaving = (call) => async (...args) => { await saveNow(); return call(...args); };
+const pageApi = {
+  ...api,
+  resetBlock: afterSaving(api.resetBlock), resetButtons: afterSaving(api.resetButtons),
+  restore: afterSaving(api.restore), makeBackup: afterSaving(api.makeBackup), reload: afterSaving(api.reload),
+};
+
+/** True if `mine` has everything `stored` has. The page may hold more, such as a wait after a macro's last step. */
+function holds(mine, stored) {
+  if (stored === null || typeof stored !== "object") return mine === stored;
+  return mine !== null && typeof mine === "object" && Object.keys(stored).every((key) => holds(mine[key], stored[key]));
+}
+
+function takeBlock(id, fresh) {
+  app.blocks[id] = fresh;
+  saver.base[id] = JSON.stringify(fresh);
 }
 
 async function reloadBlocks(ids) {
   const fresh = await Promise.all(ids.map((id) => api.getBlock(id)));
-  ids.forEach((id, index) => { app.blocks[id] = fresh[index]; });
+  ids.forEach((id, index) => takeBlock(id, fresh[index]));
 }
 
 // ---- pages -----------------------------------------------------------------
@@ -94,7 +148,7 @@ async function reloadBlocks(ids) {
 function context() {
   const blockId = String(app.slot);
   return {
-    app, api, meta: app.meta, status: app.status,
+    app, api: pageApi, meta: app.meta, status: app.status,
     slot: app.slot, blockId,
     profile: app.blocks[blockId], shift: app.blocks.shift, light: app.blocks.light,
     save, saveProfile: () => save(blockId), remount, reloadBlocks, go, remember,
@@ -282,20 +336,22 @@ async function renameProfile() {
     value: app.blocks[blockId].name, maxBytes: 31,
   });
   if (name === null) return;
+  if (!app.blocks[blockId]) { toast("The name was not changed: the controller is not connected.", true); return; }
   app.blocks[blockId].name = name;
   save(blockId);
 }
 
 async function resetProfile() {
+  const slot = app.slot; // the one asked about, even if the controller moves to another while the question is open
   const ok = await confirmDialog({
-    title: `Reset profile ${app.slot}?`,
-    text: `Everything in "${profileName(app.slot)}" goes back to factory settings: mappings, sticks, triggers, vibration and its name. A restore point is kept under Backups & settings.`,
+    title: `Reset profile ${slot}?`,
+    text: `Everything in "${profileName(slot)}" goes back to factory settings: mappings, sticks, triggers, vibration and its name. A restore point is kept under Backups & settings.`,
     ok: "Reset profile", danger: true,
   });
   if (!ok) return;
   try {
-    await api.resetBlock(String(app.slot));
-    toast(`Profile ${app.slot} reset.`);
+    await pageApi.resetBlock(String(slot));
+    toast(`Profile ${slot} reset.`);
   } catch (error) {
     toast(error.message, true);
   }
@@ -331,7 +387,10 @@ async function loadEverything() {
   if (app.loading) return;
   app.loading = true;
   try {
-    await reloadBlocks(BLOCK_IDS);
+    const fresh = await Promise.all(BLOCK_IDS.map((id) => api.getBlock(id)));
+    // A block with an edit on its way is left alone: the answer to that brings along whatever else has changed.
+    BLOCK_IDS.forEach((id, index) => { if (!app.blocks[id] || settled(id)) takeBlock(id, fresh[index]); });
+    if (!app.loaded) { saver.failed = {}; setSaveState("idle"); }
     app.loaded = true;
   } catch (error) {
     app.loaded = false;
@@ -351,6 +410,7 @@ function onStatus(status) {
   renderDevice();
   renderNotice();
   if (!status.connected) {
+    dropUnsaved();
     const wasShown = before.connected || before.problem !== status.problem || before.detail !== status.detail;
     app.loaded = false;
     app.blocks = {};
@@ -367,20 +427,24 @@ function onStatus(status) {
   app.checkRevision = false;
   renderTabs();
   if (stale) loadEverything();
-  else if (slotMoved) { setSaveState("idle"); remount(); }
+  else if (slotMoved) { if (el.save.textContent === "Saved to controller") setSaveState("idle"); remount(); }
 }
 
 async function onChanged(change) {
   app.revision = change.revision;
   if (!app.loaded) return;
-  const ids = change.blocks.filter((id) => {
-    const own = change.by === "app" && (saver.busy[id] || saver.dirty[id] || Date.now() - (saver.lastOwn[id] || 0) < 1500);
-    return !own;
-  });
-  if (!ids.length) return;
+  // While an edit made here is on its way, the answer to it brings the other change along: the service keeps both.
+  const ids = change.blocks.filter(settled);
+  let fresh;
   try {
-    await reloadBlocks(ids);
-  } catch { return; }
+    fresh = await Promise.all(ids.map((id) => api.getBlock(id)));
+  } catch (error) {
+    if (error.status !== 409) toast("The page could not be brought up to date. Use Reload under Backups & settings.", true);
+    return;
+  }
+  const moved = ids.filter((id, index) => app.blocks[id] && settled(id) && !holds(app.blocks[id], fresh[index])); // what this page saved itself reads back the same
+  if (!moved.length) return;
+  for (const id of moved) takeBlock(id, fresh[ids.indexOf(id)]);
   if (change.by === "controller") toast("Settings were changed on the controller itself. Showing the new values.");
   remount();
 }

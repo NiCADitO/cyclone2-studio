@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import signal
 
 # Some graphics drivers (NVIDIA in particular) show a blank page with
 # WebKit's default renderer; this switch avoids that and costs nothing here.
@@ -17,6 +18,7 @@ from gi.repository import Gio, GLib, Gtk, WebKit2  # noqa: E402
 APP_ID = "io.github.cyclone2_studio"
 TITLE = "Cyclone 2 Studio"
 ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "icon.svg")
+SAVE_WITHIN_MS = 3000  # how long a closing window waits for its last change to be stored
 
 
 class _App(Gtk.Application):
@@ -28,6 +30,7 @@ class _App(Gtk.Application):
         self._stop_backend = None
         self._url = ""
         self._window = None
+        self._closing = False
         self.failure = ""
 
     def do_startup(self):
@@ -43,6 +46,7 @@ class _App(Gtk.Application):
             return
         if self._window is None:
             self._window = self._build_window()
+        self._closing = False  # started again while the window was closing: keep it after all
         self._window.present()
 
     def do_shutdown(self):
@@ -76,9 +80,33 @@ class _App(Gtk.Application):
         if snapshot:  # self-test: save a picture of the page, then quit
             GLib.timeout_add(3500, self._save_snapshot, view, snapshot)
 
+        window.connect("delete-event", self._save_first, view)
         window.add(view)
         window.show_all()
         return window
+
+    def _save_first(self, window, _event, view):
+        """The window is closed: hide it at once, and end the app when the page has sent its last change."""
+        self._closing = True
+        window.hide()
+
+        def finish(*_args):
+            if self._closing:
+                self._closing = False
+                window.destroy()
+            return False
+
+        GLib.timeout_add(SAVE_WITHIN_MS, finish)
+        view.call_async_javascript_function("await window.cyclone2SaveNow()", -1, None, None, None, None, finish)
+        return True
+
+    def end(self):
+        """Asked to stop from outside (`kill`, logging out, a closed terminal): end as if the window was closed."""
+        if self._window is not None:
+            self._window.close()
+        else:
+            self.quit()
+        return False
 
     def _keep_to_app(self, _view, decision, kind):
         """Only the app's own pages load in the window."""
@@ -108,5 +136,8 @@ def run_window(start_backend) -> str:
     GLib.set_prgname("cyclone2-studio")
     GLib.set_application_name(TITLE)
     app = _App(start_backend)
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(number) != signal.SIG_IGN:  # as nohup leaves the second one
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, app.end)
     app.run([])
     return app.failure
