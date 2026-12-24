@@ -1,6 +1,7 @@
 // Buttons: remap any button, turbo, toggle, the Shift layer, and paddle macros.
 
 import { button, clear, confirmDialog, h, keepFocus, pageHead, segmented, select, slider, toast, toggle } from "../dom.js";
+import { keep, takeBack } from "../kept.js";
 import { keyLabel, keyOptions } from "../keys.js";
 import { LABELS, PAD_VIEW, createPad } from "../widgets.js";
 
@@ -239,6 +240,7 @@ export function mount(root, ctx) {
       h("td", null, button("Remove", () => {
         macro.steps.splice(index, 1);
         macro.steps.push({ key: "", hold_ms: 0, delay_ms: 0 });
+        for (const each of macro.steps) each.delay_ms = each.delay_ms || 0; // the last place has no wait stored, and what was in it has just moved up
         macro.step_count -= 1;
         if (macro.step_count > 0) macro.steps[macro.step_count - 1].delay_ms = 0;
         change(true);
@@ -290,16 +292,25 @@ export function mount(root, ctx) {
       ...(isPaddle ? [{ value: "macro", label: "Macro" }] : []),
     ];
     const setKind = (value) => {
+      if (value === kind) return;
+      // Looking at another option must not cost what was made here: coming back brings it back.
+      if (kind === "macro") keep(item, "macro", item.macro);
+      if (kind === "map" && item.map_on) keep(item, "targets", item.targets);
       wantsMap = false;
       if (value === "self") { item.map_on = 0; item.targets = ["", "", ""]; clearMacro(item); }
       if (value === "none") { item.map_on = 1; item.targets = ["NO_FUNCTION", "", ""]; clearMacro(item); }
       if (value === "map") {
         clearMacro(item);
-        if (kindOf(item, name) !== "map") { item.map_on = 0; item.targets = ["", "", ""]; wantsMap = true; }
+        const before = takeBack(item, "targets");
+        item.map_on = before ? 1 : 0;
+        item.targets = before || ["", "", ""];
+        wantsMap = !before;
       }
       if (value === "macro") {
         item.map_on = 0;
         item.targets = ["", "", ""];
+        const before = takeBack(item, "macro");
+        if (before) Object.assign(item.macro, before);
         if (!item.macro.step_count) { item.macro.steps[0] = { key: "A", hold_ms: 100, delay_ms: 0 }; item.macro.step_count = 1; }
         item.macro.flags |= 1;
       }

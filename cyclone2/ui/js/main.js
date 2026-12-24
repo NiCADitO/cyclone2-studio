@@ -362,9 +362,10 @@ function onStatus(status) {
   }
   const slotMoved = status.active_profile && status.active_profile !== app.slot;
   if (slotMoved) app.slot = status.active_profile;
+  const check = app.checkRevision;
+  app.checkRevision = false; // before leaving below too, or the first change made here would look like someone else's
   if (!app.loaded) { loadEverything(); return; }
-  const stale = app.checkRevision && previousRevision !== undefined && previousRevision !== status.revision;
-  app.checkRevision = false;
+  const stale = check && previousRevision !== undefined && previousRevision !== status.revision;
   renderTabs();
   if (stale) loadEverything();
   else if (slotMoved) { setSaveState("idle"); remount(); }

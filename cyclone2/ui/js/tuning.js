@@ -2,6 +2,7 @@
 // "what this axis controls" (used by sticks, triggers and motion).
 
 import { button, clear, field, h, keepFocus, segmented, select, slider, toggle } from "./dom.js";
+import { forget, keep, takeBack } from "./kept.js";
 import { keyOptions } from "./keys.js";
 
 // ---- response curves ---------------------------------------------------------
@@ -166,8 +167,12 @@ export function curveEditor({ curve, zone, onChange }) {
   const types = segmented({
     options: CURVE_TYPES, value: view.type,
     onChange: (type) => {
+      if (type === view.type) return;
+      if (view.type === 3) keep(curve, "points", view.middle);
       view.type = type;
-      if (type !== 3) view.middle = presetPoints(type, view.curvature);
+      // A curve drawn by hand comes back; the first time, it starts from the shape that was showing.
+      if (type === 3) view.middle = takeBack(curve, "points") || view.middle;
+      else view.middle = presetPoints(type, view.curvature);
       storeCurve(curve, view);
       showExtras();
       redraw();
@@ -294,6 +299,7 @@ export function outputControls({ output, defaultTarget, meta, outerKey = false, 
 
 /** Replace `target`'s contents with a deep copy of `source` (keeps the object identity). */
 export function copyInto(target, source) {
+  forget(target); // a reset is a fresh start
   for (const key of Object.keys(target)) delete target[key];
   Object.assign(target, JSON.parse(JSON.stringify(source)));
 }
