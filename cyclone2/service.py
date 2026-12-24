@@ -12,9 +12,10 @@ import concurrent.futures
 import glob
 import os
 import queue
-import re
+import sys
 import threading
 import time
+import traceback
 
 from . import backup, compat, defaults, protocol, validate
 from .device import Cyclone2, NoReply, WriteNotStored
@@ -26,7 +27,6 @@ IDLE_WAIT = 0.25
 RUMBLE_LIMIT_MS = 3000
 
 BLOCK_IDS = {"1": 1, "2": 2, "3": 3, "4": 4, "shift": protocol.SHIFT_BLOCK, "light": protocol.LIGHT_BLOCK}
-_BACKUP_ID = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
 class NotConnected(RuntimeError):
@@ -39,6 +39,10 @@ class Rejected(ValueError):
 
 # The app takes a backup by itself before changes. Only the newest ones are kept (see backup.prune).
 AUTOMATIC_BACKUPS_KEPT = 20
+
+
+class RestoreStopped(OSError):
+    """Contact with the controller was lost while a backup was being restored."""
 
 
 class BackupFailed(RuntimeError):
@@ -207,10 +211,10 @@ class Service:
         return self._request(lambda: self._do_backup(note))
 
     def list_backups(self) -> list[dict]:
-        serial = self.status().get("device", {}).get("serial")
+        device = self.status().get("device")
         listed = backup.list_all(self.backup_root)
         for entry in listed:
-            entry["this_controller"] = bool(serial) and entry.get("serial") == serial
+            entry["this_controller"] = bool(device) and entry.get("serial") == (device["serial"] or "unknown")
         return listed
 
     def restore(self, backup_id: str, blocks: list[int] | None) -> dict:
@@ -220,17 +224,21 @@ class Service:
 
     def _run(self) -> None:
         while not self._stop.is_set():
-            if self._pad is None:
-                self._try_connect()
-                if self._pad is None:
-                    self._serve_jobs_disconnected(wait=1.0)
-                    continue
             try:
+                if self._pad is None:
+                    self._try_connect()
+                    if self._pad is None:
+                        self._serve_jobs_disconnected(wait=1.0)
+                        continue
                 self._tick()
             except OSError as error:
                 # Includes NoReply (a kind of OSError): a command went unanswered after every retry.
                 # Dropping the link makes the next loop reconnect and read everything again.
                 self._disconnect(f"Lost contact with the controller ({error.strerror or error}).")
+            except Exception as error:  # a slip in this program: this is the only thread that talks to the controller, so it goes on
+                traceback.print_exc(file=sys.stderr)
+                self._disconnect(f"Something went wrong inside the app ({type(error).__name__}: {error}). It is trying again.", problem="error")
+                self._serve_jobs_disconnected(wait=1.0)
         if self._pad is not None:
             try:
                 self._pad.vibrate(0, 0)
@@ -273,7 +281,7 @@ class Service:
         try:
             result = work()
         except OSError as error:
-            future.set_exception(NotConnected("Lost contact with the controller."))
+            future.set_exception(NotConnected(str(error) if isinstance(error, RestoreStopped) else "Lost contact with the controller."))
             raise error
         except Exception as error:  # reported to the caller, the thread keeps going
             future.set_exception(error)
@@ -361,7 +369,7 @@ class Service:
         info = pad.info
         try:
             if not backup.list_all(self.backup_root, info.serial or "unknown"):
-                self._save_backup("Automatic: first time this controller was seen", automatic=True)
+                self._save_backup(backup.FIRST_NOTE, automatic=True)
         except (BackupFailed, OSError):
             pad.close()
             self._pad = None
@@ -396,13 +404,13 @@ class Service:
             "back up first. Check that the folder can be written to and the disk is not full; this page carries on by itself.",
         )
 
-    def _disconnect(self, detail: str) -> None:
+    def _disconnect(self, detail: str, problem: str = "not_found") -> None:
         if self._pad is not None:
             self._pad.close()
         self._pad = None
         self._raw = {}
         self._rumble_until = None
-        self._set_status(connected=False, problem="not_found", detail=detail)
+        self._set_status(connected=False, problem=problem, detail=detail)
 
     def _load_everything(self) -> None:
         pad = self._pad
@@ -490,6 +498,7 @@ class Service:
         self._need_pad()
         if part not in ("", "buttons") or (part and block == protocol.LIGHT_BLOCK):
             raise Rejected("That part of the settings cannot be reset on its own.")
+        self._read_again([block])
         if block == protocol.LIGHT_BLOCK:
             new = defaults.default_light_bytes()
         elif part == "buttons":
@@ -531,18 +540,18 @@ class Service:
         return self.status()
 
     def _do_backup(self, note: str) -> dict:
-        pad = self._need_pad()
-        self._raw = {block: pad.read_block(block) for block in backup.ALL_BLOCKS}
+        self._need_pad()
+        moved = self._read_again()
+        if moved:  # changed without the app hearing of it: the pages must not go on from their old copy
+            self._blocks_changed(moved, by="controller")
         folder = self._save_backup(str(note)[:120] or "Manual backup")
         return {"folder": folder}
 
     def _do_restore(self, backup_id: str, blocks: list[int] | None) -> dict:
         self._need_pad()
-        if not _BACKUP_ID.match(backup_id or ""):
-            raise Rejected("Unknown backup.")
-        folder = os.path.realpath(os.path.join(self.backup_root, backup_id))
-        root = os.path.realpath(self.backup_root)
-        if not folder.startswith(root + os.sep) or not os.path.isdir(folder):
+        # Only a backup that is in the list. No path is ever made from what the request says.
+        folder = next((entry["folder"] for entry in backup.list_all(self.backup_root) if entry["id"] == backup_id), None)
+        if folder is None:
             raise Rejected("Unknown backup.")
         try:
             stored = backup.load(folder)
@@ -551,18 +560,31 @@ class Service:
         wanted = [block for block in (blocks or backup.ALL_BLOCKS) if block in stored]
         if not wanted:
             raise Rejected("That backup holds none of the requested settings.")
-        changed = []
+        changed = self._read_again()  # what the controller really holds, not what the app remembers
         if any(stored[block] != self._raw[block] for block in wanted):
             self._backup_if_new("Automatic: before restoring a backup")
+        restored = []
         try:
             for block in wanted:
                 if stored[block] != self._raw[block]:
                     changed.append(block)  # listed before writing: a refused write is read back and shown too
                     self._write(block, stored[block])
+                    restored.append(protocol.BLOCK_NAMES[block])
+        except (OSError, WriteNotStored) as error:
+            done = f"Restored so far: {', '.join(restored)}." if restored else "Nothing was restored completely."
+            kind = RestoreStopped if isinstance(error, OSError) else WriteNotStored
+            raise kind(f"The restore stopped part way. {done} Restore the same backup again to finish it.") from error
         finally:
             if changed:  # also when a later block failed, so the page shows what the controller holds now
-                self._blocks_changed(changed, by="restore")
-        return {"restored": [protocol.BLOCK_NAMES[block] for block in changed]}
+                self._blocks_changed(sorted(set(changed)), by="restore")
+        return {"restored": restored}
+
+    def _read_again(self, blocks=backup.ALL_BLOCKS) -> list[int]:
+        """Read blocks from the controller; returns the ones that are not what the app had."""
+        fresh = {block: self._pad.read_block(block) for block in blocks}
+        moved = [block for block in blocks if fresh[block] != self._raw.get(block)]
+        self._raw = {**self._raw, **fresh}
+        return moved
 
     # ---- device thread: helpers ---------------------------------------------
 

@@ -7,6 +7,7 @@ and a small `manifest.json`.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -14,6 +15,8 @@ import time
 
 from . import profile as codec
 from . import protocol
+
+FIRST_NOTE = "Automatic: first time this controller was seen"  # how the first backup is known, so never reword it
 
 ALL_BLOCKS = (*protocol.PROFILE_SLOTS, protocol.SHIFT_BLOCK, protocol.LIGHT_BLOCK)
 
@@ -60,6 +63,7 @@ def save(root: str, serial: str, blocks: dict[int, bytes], details: dict, note: 
             manifest["blocks"][name] = {
                 "block": block,
                 "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest(),
                 "decodes_exactly": encode_block(block, settings) == raw,
             }
         with open(os.path.join(folder, "manifest.json"), "w") as handle:
@@ -70,17 +74,44 @@ def save(root: str, serial: str, blocks: dict[int, bytes], details: dict, note: 
     return folder
 
 
+def _manifest(folder: str) -> dict | None:
+    """What a backup's manifest says, or None if the folder holds no usable one."""
+    try:
+        with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as handle:
+            manifest = json.load(handle)
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(manifest, dict):
+        return None
+    for key in ("firmware", "blocks"):
+        if not isinstance(manifest.get(key), dict):
+            manifest[key] = {}
+    manifest["taken"] = str(manifest.get("taken") or "")
+    return manifest
+
+
 def load(folder: str) -> dict[int, bytes]:
-    """The raw blocks held in a backup folder, checked for length."""
+    """The raw blocks held in a backup folder. ValueError if one is missing or damaged.
+
+    Backups from before December 24, 2026 have no checksum, so for those only the length is checked. Their readable copy
+    is no help: what its fields are called has changed since the first ones were made.
+    """
+    listed = (_manifest(folder) or {}).get("blocks", {})
     blocks = {}
     for block in ALL_BLOCKS:
-        path = os.path.join(folder, protocol.BLOCK_NAMES[block] + ".bin")
+        name = protocol.BLOCK_NAMES[block]
+        path = os.path.join(folder, name + ".bin")
         if not os.path.exists(path):
+            if name in listed:
+                raise ValueError(f"the file {name}.bin is missing")
             continue
         with open(path, "rb") as handle:
             raw = handle.read()
         if len(raw) != protocol.block_length(block):
             raise ValueError(f"{path} is {len(raw)} bytes, expected {protocol.block_length(block)}")
+        checksum = listed[name].get("sha256") if isinstance(listed.get(name), dict) else None
+        if checksum and hashlib.sha256(raw).hexdigest() != checksum:
+            raise ValueError(f"it is damaged: {name} is not what was saved")
         blocks[block] = raw
     return blocks
 
@@ -96,17 +127,14 @@ def list_all(root: str, serial: str | None = None) -> list[dict]:
         device_dir = os.path.join(root, device)
         if not os.path.isdir(device_dir):
             continue
-        for stamp in sorted(os.listdir(device_dir)):
-            manifest_path = os.path.join(device_dir, stamp, "manifest.json")
-            try:
-                with open(manifest_path) as handle:
-                    manifest = json.load(handle)
-            except (OSError, ValueError):
+        for stamp in os.listdir(device_dir):
+            manifest = _manifest(os.path.join(device_dir, stamp))
+            if manifest is None:
                 continue
             manifest["folder"] = os.path.join(device_dir, stamp)
             manifest["id"] = f"{device}/{stamp}"
             found.append(manifest)
-    found.sort(key=lambda m: m.get("taken", ""), reverse=True)
+    found.sort(key=_age_order, reverse=True)
     return found
 
 
@@ -118,10 +146,10 @@ def is_automatic(manifest: dict) -> bool:
 
 
 def _age_order(entry: dict) -> tuple:
-    """Sort key, oldest first, from the folder name: `date-time` or `date-time-N` for the Nth in one second."""
-    parts = os.path.basename(entry["folder"]).split("-")
-    extra = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 1
-    return (parts[0], parts[1] if len(parts) > 1 else "", extra)
+    """Sort key, oldest first: when it was taken, then the N of a folder named `date-time-N`, the Nth in one second."""
+    name = os.path.basename(entry["folder"])
+    extra = name[len(entry["taken"]) + 1 :] if entry["taken"] and name.startswith(entry["taken"] + "-") else ""
+    return (entry["taken"], int(extra) if extra.isdecimal() else 1, name)
 
 
 def prune(root: str, serial: str, keep: int) -> list[str]:
@@ -131,7 +159,8 @@ def prune(root: str, serial: str, keep: int) -> list[str]:
     backup, which holds its settings from before this app changed anything.
     """
     entries = sorted(list_all(root, serial), key=_age_order)
-    automatic = [entry for entry in entries[1:] if is_automatic(entry)]
+    # The first one is known by its note as well: after a session with the clock behind, it is no longer the oldest.
+    automatic = [entry for entry in entries[1:] if is_automatic(entry) and entry.get("note") != FIRST_NOTE]
     removed = []
     for entry in automatic[: max(0, len(automatic) - keep)]:
         folder = entry["folder"]

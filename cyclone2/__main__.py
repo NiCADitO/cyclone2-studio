@@ -13,8 +13,8 @@ import sys
 import time
 
 from . import backup, compat, protocol
-from .device import Cyclone2, NoController, NoReply, WriteNotStored
-from .transport import InUse, NoAccess, find_controllers
+from .device import Cyclone2, NoController, WriteNotStored
+from .transport import find_controllers
 
 
 def _details(pad: Cyclone2) -> dict:
@@ -93,7 +93,7 @@ def cmd_restore(args) -> int:
         if not changed:
             print("The controller already matches that backup.")
             return 0
-        kept = backup.save(args.dir, pad.info.serial or "unknown", current, _details(pad), "Automatic: before restoring a backup")
+        kept = backup.save(args.dir, pad.info.serial or "unknown", current, _details(pad), "Automatic: before restoring a backup", automatic=True)
         print(f"Current settings saved to {kept}")
         for block in changed:
             span = pad.write_block(block, stored[block], current[block])
@@ -164,9 +164,12 @@ def main(argv=None) -> int:
     monitor.add_argument("seconds", nargs="?", type=float, default=10.0)
     monitor.set_defaults(run=cmd_monitor)
     args = parser.parse_args(argv)
+    started_in = os.environ.get("CYCLONE2_STARTED_IN")  # the installed command moves to the app's own folder first
+    if started_in and os.path.isdir(started_in):
+        os.chdir(started_in)  # so that a folder typed by the user is the one they mean
     try:
         return args.run(args)
-    except (NoController, NoAccess, InUse, NoReply, WriteNotStored, ValueError) as error:
+    except (NoController, WriteNotStored, OSError, ValueError) as error:  # OSError: no access, in use, no answer, unplugged, disk full
         print(f"error: {error}", file=sys.stderr)
         return 2
 
