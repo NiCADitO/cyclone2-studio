@@ -67,8 +67,10 @@ export function mount(root, ctx) {
   const connection = status.device.model.includes("dongle") ? "Wireless dongle" : "USB cable";
   const battery = status.battery === null || status.battery === undefined ? "—" : `${status.battery}%${status.charging ? " (charging)" : ""}`;
 
+  const head = pageHead("Overview", "Press buttons and move the sticks to check everything responds. Nothing on this page changes any setting.");
+  head.classList.add("overview");
   root.append(
-    pageHead("Overview", "Press buttons and move the sticks to check everything responds. Nothing on this page changes any setting."),
+    head,
     h("div", { class: "grid overview-cols" },
       h("div", { class: "grid" },
         h("section", { class: "card" },

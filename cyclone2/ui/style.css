@@ -418,6 +418,13 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-of
 
 /* Overview: the tester beside the live readouts; a row of facts about the profile; what is pressed now */
 .overview-cols { grid-template-columns: minmax(0, 1fr) 336px; align-items: start; }
+/* Tighter than other pages, so that all of it shows in the window the app opens in, by cable and by dongle. */
+.page-head.overview { margin-bottom: 12px; }
+.page-head.overview p { max-width: none; }
+.overview-cols, .overview-cols > .grid { gap: 12px; }
+.overview-cols .card { padding: 14px 18px; gap: 10px; }
+.overview-cols .kv { gap: 3px 16px; }
+.content:has(.overview-cols) { padding-top: 18px; padding-bottom: 14px; }
 .glance { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 18px; margin: 0; }
 .glance dt { color: var(--muted); font-size: 12.5px; }
 .glance dd { margin: 0; font-weight: 560; }
