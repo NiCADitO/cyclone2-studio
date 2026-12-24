@@ -1,7 +1,8 @@
 # Working on Cyclone 2 Studio
 
 Notes for anyone changing the app. To install and use it, see the
-[README](../README.md).
+[README](../README.md). Before you change anything, read
+[DESIGN.md](DESIGN.md): what the owner decided the app should be.
 
 ## Run it without installing
 
@@ -44,6 +45,7 @@ every pull request.
 - `cyclone2/server.py` - local web API and interface files (127.0.0.1 only)
 - `cyclone2/app.py`, `cyclone2/window.py` - start-up and the desktop window
 - `cyclone2/ui/` - the interface (plain HTML, CSS and JavaScript)
+- `docs/DESIGN.md` - what the app should be, as the owner decided it
 - `docs/PROTOCOL.md` - what is known about the protocol, and safety rules
 - `docs/screenshots/` - the pictures in the README
 - `udev/` - the access rule
