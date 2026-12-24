@@ -40,7 +40,7 @@ export function keepFocus(container, rebuild) {
   if (index < 0) return;
   const again = stops();
   const target = again[Math.min(index, again.length - 1)];
-  if (target) target.focus();
+  if (target) target.focus({ preventScroll: true }); // the page stays where the user scrolled it
 }
 
 export function svgIcon(path) {
@@ -133,7 +133,7 @@ function showDialog({ title, content, actions, focus, onCancel }) {
   const titleId = `dialog-title-${++dialogs}`;
   const box = h("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-labelledby": titleId },
     h("h2", { id: titleId }, title), content, h("div", { class: "row" }, actions));
-  const veil = h("div", { class: "veil", onclick: (event) => { if (event.target === veil) onCancel(); } }, box);
+  const veil = h("div", { class: "veil", onclick: (event) => { if (event.target === veil && event.detail < 2 && box.isConnected) onCancel(); } }, box);
   const onKey = (event) => {
     if (event.key === "Escape") { event.preventDefault(); onCancel(); return; }
     if (event.key !== "Tab") return;
@@ -148,7 +148,9 @@ function showDialog({ title, content, actions, focus, onCancel }) {
   focus.focus();
   return () => {
     document.removeEventListener("keydown", onKey, true);
-    veil.remove();
+    box.remove();
+    veil.style.background = "none"; // it stays a moment longer, unseen, to catch the second half of a double click
+    setTimeout(() => veil.remove(), 400);
     if (opener && opener.isConnected && typeof opener.focus === "function") opener.focus();
   };
 }
@@ -171,7 +173,7 @@ export function promptDialog({ title, text, value = "", ok = "Save", maxBytes = 
     const fits = () => !maxBytes || new TextEncoder().encode(input.value).length <= maxBytes;
     const finish = (answer) => { close(); resolve(answer); };
     const submit = () => { if (fits()) finish(input.value.trim()); };
-    input.addEventListener("keydown", (event) => { if (event.key === "Enter") submit(); });
+    input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); submit(); } }); // or the same key press would go on to click the button that gets focus back
     input.addEventListener("input", () => { okButton.toggleAttribute("disabled", !fits()); });
     const okButton = button(ok, submit, "primary");
     const close = showDialog({ title, content: [text ? h("p", null, text) : null, input], actions: [button("Cancel", () => finish(null), "ghost"), okButton], focus: input, onCancel: () => finish(null) });

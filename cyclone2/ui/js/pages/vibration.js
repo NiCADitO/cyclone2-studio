@@ -43,8 +43,12 @@ export function mount(root, ctx) {
           checked: false, onChange: (on) => { follow = on; if (!on) stop(); },
         }))));
 
+  // No live updates arrive while the window is hidden, so a pull seen last would shake on for ever.
+  const rest = () => { if (document.hidden) { pulls = [0, 0]; if (follow) stop(); } };
+  document.addEventListener("visibilitychange", rest);
+
   return {
     live(state) { pulls = [state.phy.lt, state.phy.rt]; },
-    destroy() { clearInterval(timer); if (follow) stop(); },
+    destroy() { document.removeEventListener("visibilitychange", rest); clearInterval(timer); if (follow) stop(); },
   };
 }

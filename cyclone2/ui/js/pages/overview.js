@@ -65,7 +65,8 @@ export function mount(root, ctx) {
   const triggerRow = (title, key) => h("div", { class: "field" }, h("div", { class: "label" }, h("span", null, title), readouts[key]), meters[key].node);
 
   const connection = status.device.model.includes("dongle") ? "Wireless dongle" : "USB cable";
-  const battery = status.battery === null || status.battery === undefined ? "—" : `${status.battery}%${status.charging ? " (charging)" : ""}`;
+  const batteryText = (now) => (now.battery === null || now.battery === undefined ? "—" : `${now.battery}%${now.charging ? " (charging)" : ""}`);
+  const battery = h("dd", null, batteryText(status));
 
   root.append(
     pageHead("Overview", "Press buttons and move the sticks to check everything responds. Nothing on this page changes any setting."),
@@ -88,7 +89,7 @@ export function mount(root, ctx) {
           h("dt", null, "Firmware"), h("dd", null, h("span", { class: "mono" }, status.firmware.controller || "unknown"),
             status.compat && !status.compat.firmware_tested ? h("span", { class: "pill warn", style: "margin-left:8px" }, "not tried with this app") : null),
           status.firmware.dongle ? [h("dt", null, "Dongle firmware"), h("dd", { class: "mono" }, status.firmware.dongle)] : null,
-          h("dt", null, "Battery"), h("dd", null, battery),
+          h("dt", null, "Battery"), battery,
           h("dt", null, "Serial"), h("dd", { class: "mono small" }, status.device.serial || "—"))))));
 
   paintView();
@@ -116,5 +117,5 @@ export function mount(root, ctx) {
     }
   }
 
-  return { live };
+  return { live, status(now) { battery.textContent = batteryText(now); } };
 }
