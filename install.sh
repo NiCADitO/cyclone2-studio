@@ -128,6 +128,8 @@ mkdir -p "$BIN_DIR" "$(dirname "$DESKTOP")"
 cat > "$LAUNCHER" <<LAUNCHER
 #!/bin/sh
 # Starts Cyclone 2 Studio. Written by its install.sh; run that again to update.
+CYCLONE2_STARTED_IN=\$PWD
+export CYCLONE2_STARTED_IN
 cd $(quoted "$APP_DIR") || exit 1
 case "\${1:-}" in
   list | info | monitor | show | backup | backups | restore) exec python3 -m cyclone2 "\$@" ;;
