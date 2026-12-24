@@ -67,13 +67,12 @@ Decided between December 11 and 24, 2026.
 
 ## Planned for later
 
-Four small things GameSir Connect has
-([issue 35](https://github.com/NiCADitO/cyclone2-studio/issues/35)). They are drawn first,
-the owner picks, and they are built after that.
+Four small things GameSir Connect has. The pictures are in
+[issue 35](https://github.com/NiCADitO/cyclone2-studio/issues/35).
 
-- Copy a light slot to another slot
-- Change the order of light frames
-- Copy a macro
+- Copy a light slot, and copy a macro: a "Copy to…" button shows every place
+  it can go and what is there now
+- Change the order of light frames, by dragging or with arrows
 - Reset the Vibration page
 
 ## Where the app falls short of this page
