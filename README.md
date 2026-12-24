@@ -14,16 +14,22 @@ directly. It contains no GameSir code or artwork.
 curl -fsSL https://raw.githubusercontent.com/NiCADitO/cyclone2-studio/main/install.sh | bash
 ```
 
-That is the whole install. It copies the app into your home folder, adds
-**Cyclone 2 Studio** to the applications menu, and asks for your password
-once so your user is allowed to talk to the controller. It needs Python
-3.10 or newer.
+If it answers `curl: command not found`, as a new Ubuntu does, use this
+line instead:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/NiCADitO/cyclone2-studio/main/install.sh | bash
+```
+
+That is the whole install. It adds **Cyclone 2 Studio** to the
+applications menu, and asks for your password once so your user is allowed
+to talk to the controller. It needs Python 3.10 or newer.
 
 - **Update:** run the same line again.
 - **Remove:** run `~/.local/share/cyclone2-studio/app/install.sh --uninstall`.
   Your backups are kept.
 - **Look before you run:** download the project and run `./install.sh`
-  from its folder. It does the same thing.
+  from its folder.
 
 ## Connect the controller
 
@@ -52,15 +58,15 @@ The app tells you if the controller is missing or in the wrong mode.
   sleep timer
 - **Backups & settings** - backups, report rate, and the app's theme
 
-The **Overview** page (the picture at the top) changes nothing. It shows
-connection, battery and firmware, and a live tester for every button,
-stick and trigger: what you press next to what the game receives.
+The **Overview** page (the picture at the top) changes nothing. It is a
+live tester for every button, stick and trigger: what you press next to
+what the game receives.
 
 Changes are written to the controller as you make them and read back to
 confirm they were stored. The controller keeps four profiles itself, so
 your settings keep working in games and on other computers with the app
-closed. Most pages have a reset button that goes back to factory settings,
-and a whole profile can be reset at once.
+closed. Most pages have a reset button, and a whole profile can be reset
+at once.
 
 ![The Sticks page: a live view of the stick, with sliders for its dead zones and output range](docs/screenshots/sticks.png)
 
@@ -72,14 +78,13 @@ high-contrast one. Choose one under **Backups & settings**.
 ![The same page in the six themes: Emerald, Ocean, Ember, Amethyst, Daylight and High contrast](docs/screenshots/themes.png)
 
 Or choose **Custom** and make your own: dark or light, a colour to tint
-the background, and a highlight colour. The app works out every other
-colour from those, and adjusts the highlight when it has to, so text
-stays readable.
+the background, and a highlight colour. The app works out the rest, so
+text stays readable.
 
 ![The Custom theme's three choices, shown in two custom themes: a dark one with a purple tint and gold highlight, and a light one with a cream tint and teal highlight](docs/screenshots/custom-theme.png)
 
-The **☰** button at the top of the menu collapses it to icons, which
-leaves more room for the page. Point at an icon to see its name.
+The **☰** button collapses the menu to icons. Point at an icon to see its
+name.
 
 ![The Lighting page twice: with the menu expanded, showing an icon and a name for each page, and with the menu collapsed to a narrow strip of icons](docs/screenshots/menu.png)
 
@@ -111,18 +116,16 @@ one controller. Use it at your own risk.
   browser instead.
 
 GameSir has released newer firmware. On a version that has not been tried,
-the app still works as usual, but it says so in a bar under the profile
-tabs and warns before restoring a backup taken on a different version,
-because settings could be shown or saved wrongly.
+the app still works, but says so in a bar under the profile tabs, because
+settings could be shown or saved wrongly.
 
 **Not included:** firmware updates (use the official Windows app),
 Bluetooth, and stick or trigger calibration.
 
-**Not yet watched on the controller:** a few things are written the way
-the official app writes them and read back correctly, but nobody has yet
-watched the controller do them. Among them are motion controls, macro
-recording from the controller, and which stored colour drives which light.
-The full list is in
+**Not yet watched on the controller:** a few things are stored the way the
+official app stores them, but nobody has yet watched the controller do
+them. Among them are motion controls, macro recording, and which stored
+colour drives which light. The full list is in
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#still-to-be-checked-with-the-controller-in-hand).
 
 ## Command line
