@@ -233,6 +233,10 @@ function renderDevice() {
 /** A bar under the profile tabs while the firmware or connection is one this app was never tried on. */
 function renderNotice() {
   const compat = app.status.connected ? app.status.compat : null;
+  // Drawn again only when it changes: a status arrives after every save, and would close "Details" or open it again.
+  const now = JSON.stringify([compat, app.noticeHidden]);
+  if (now === app.noticeShown) return;
+  app.noticeShown = now;
   clear(el.notice);
   const show = compat && !compat.tested && app.noticeHidden !== compat.headline;
   el.notice.classList.toggle("hidden", !show);
@@ -252,6 +256,14 @@ function profileName(slot) {
 }
 
 function renderTabs() {
+  // Drawn again only when it changes, or a click or the keyboard focus on a tab would be lost after every save.
+  const now = JSON.stringify([app.status.connected, app.loaded, app.slot, app.status.names]);
+  if (now === app.tabsShown) return;
+  app.tabsShown = now;
+  keepFocus(el.tabs, drawTabs);
+}
+
+function drawTabs() {
   clear(el.tabs);
   if (!app.status.connected || !app.loaded) { el.tools.classList.add("hidden"); el.tabsLabel.classList.add("hidden"); return; }
   el.tools.classList.remove("hidden");
@@ -349,6 +361,7 @@ function onStatus(status) {
   app.status = status;
   app.revision = status.revision;
   renderDevice();
+  if (status.connected && app.mounted && app.mounted.status) app.mounted.status(status);
   renderNotice();
   if (!status.connected) {
     const wasShown = before.connected || before.problem !== status.problem || before.detail !== status.detail;

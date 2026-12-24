@@ -393,7 +393,7 @@ input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; back
 input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--knob); border: 0; }
 input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
-.switch { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; cursor: pointer; }
+.switch { position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; cursor: pointer; }
 .switch .txt b { font-weight: 520; display: block; }
 .switch .txt span { color: var(--muted); font-size: 12.5px; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }
