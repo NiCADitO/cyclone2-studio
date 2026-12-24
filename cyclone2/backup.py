@@ -46,23 +46,27 @@ def save(root: str, serial: str, blocks: dict[int, bytes], details: dict, note: 
     while os.path.exists(folder):
         suffix += 1
         folder = os.path.join(root, serial or "unknown", f"{stamp}-{suffix}")
-    os.makedirs(folder)
-    manifest = dict(details)
-    manifest.update({"taken": stamp, "serial": serial, "note": note, "automatic": automatic, "blocks": {}})
-    for block, raw in blocks.items():
-        name = protocol.BLOCK_NAMES[block]
-        with open(os.path.join(folder, name + ".bin"), "wb") as handle:
-            handle.write(raw)
-        settings = decode_block(block, raw)
-        with open(os.path.join(folder, name + ".json"), "w") as handle:
-            json.dump(settings, handle, indent=1)
-        manifest["blocks"][name] = {
-            "block": block,
-            "bytes": len(raw),
-            "decodes_exactly": encode_block(block, settings) == raw,
-        }
-    with open(os.path.join(folder, "manifest.json"), "w") as handle:
-        json.dump(manifest, handle, indent=1)
+    os.makedirs(folder)  # outside the try: if it is somehow there already, it is not ours to remove
+    try:
+        manifest = dict(details)
+        manifest.update({"taken": stamp, "serial": serial, "note": note, "automatic": automatic, "blocks": {}})
+        for block, raw in blocks.items():
+            name = protocol.BLOCK_NAMES[block]
+            with open(os.path.join(folder, name + ".bin"), "wb") as handle:
+                handle.write(raw)
+            settings = decode_block(block, raw)
+            with open(os.path.join(folder, name + ".json"), "w") as handle:
+                json.dump(settings, handle, indent=1)
+            manifest["blocks"][name] = {
+                "block": block,
+                "bytes": len(raw),
+                "decodes_exactly": encode_block(block, settings) == raw,
+            }
+        with open(os.path.join(folder, "manifest.json"), "w") as handle:
+            json.dump(manifest, handle, indent=1)
+    except BaseException:  # a full disk, for one: half a backup is no use, and takes up room
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
     return folder
 
 

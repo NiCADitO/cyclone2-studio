@@ -604,8 +604,8 @@ class Service:
         """Once per connection, keep a restore point from just before the first change."""
         if self._backed_up_this_connection:
             return
-        self._backed_up_this_connection = True
         self._backup_if_new("Automatic: before changes")
+        self._backed_up_this_connection = True  # only now that it worked: until then every change is refused
 
     def _has_watchers(self) -> bool:
         with self._lock:
